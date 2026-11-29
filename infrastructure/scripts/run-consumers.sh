@@ -2,13 +2,17 @@
 # Runs every asynchronous host at once: the Masters and Requests consumers, the Requests background jobs
 # and the Notification SignalR host.
 # Usage: infrastructure/scripts/run-consumers.sh [--docker]
-#
-#   (no option)  Development: the hosts run with 'dotnet run' in parallel; Ctrl+C stops all of them,
-#                and if one host stops, the others are stopped too. Credentials come from infrastructure/docker/.env.
-#   --docker     Builds and starts docker-compose.consumers.yaml in the background.
-#
-# Requires docker-compose.infra.yaml to be running and the migrations to be applied (run-migrations.sh).
 set -euo pipefail
+
+on_error() {
+    local exit_code=$?
+    local line_no="$1"
+    local cmd="$2"
+    echo >&2
+    echo "[ERROR] run-consumers.sh failed at line $line_no (exit code: $exit_code)" >&2
+    echo "[ERROR] Command: $cmd" >&2
+}
+trap 'on_error "$LINENO" "$BASH_COMMAND"' ERR
 
 pause_on_exit() {
     if [[ -t 0 ]]; then
@@ -19,8 +23,15 @@ pause_on_exit() {
 }
 trap pause_on_exit EXIT
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [[ ! -f "$SCRIPT_DIR/lib/dotnet-host.sh" ]]; then
+    echo "[ERROR] Required library not found: $SCRIPT_DIR/lib/dotnet-host.sh" >&2
+    exit 1
+fi
+
 # shellcheck source=lib/dotnet-host.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/dotnet-host.sh"
+source "$SCRIPT_DIR/lib/dotnet-host.sh"
 
 case "${1:-}" in
     -h | --help) info "Usage: $(basename "$0") [--docker]"; exit 0 ;;
@@ -32,17 +43,28 @@ esac
 load_development_env
 require_command dotnet
 
-# Both hosts share projects, so they are built once up front instead of by two concurrent 'dotnet run'.
-for project in "$MASTERS_CONSUMERS_PROJECT" "$REQUESTS_CONSUMERS_PROJECT" "$REQUESTS_BACKGROUND_JOBS_PROJECT" "$NOTIFICATION_SIGNALR_PROJECT"; do
+for project in \
+    "$MASTERS_CONSUMERS_PROJECT" \
+    "$REQUESTS_CONSUMERS_PROJECT" \
+    "$REQUESTS_BACKGROUND_JOBS_PROJECT" \
+    "$NOTIFICATION_SIGNALR_PROJECT"
+do
     info "Building $(basename "$project" .csproj)..."
-    dotnet build "$SRC_DIR/$project" --nologo -v q || fail "failed to build $project"
+    dotnet build "$SRC_DIR/$project" --nologo -v m || fail "failed to build $project"
 done
 
 pids=()
+names=()
 
 stop_hosts() {
-    trap - INT TERM EXIT
-    (( ${#pids[@]} > 0 )) && kill "${pids[@]}" 2>/dev/null || true
+    trap - INT TERM EXIT ERR
+    for pid in "${pids[@]:-}"; do
+        [[ -z "$pid" ]] && continue
+        if command -v pkill >/dev/null 2>&1; then
+            pkill -P "$pid" 2>/dev/null || true
+        fi
+        kill "$pid" 2>/dev/null || true
+    done
     wait 2>/dev/null || true
     pause_on_exit
 }
@@ -50,33 +72,44 @@ trap stop_hosts EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-(
-    export_development_masters_consumers_settings
-    run_host "$MASTERS_CONSUMERS_PROJECT" DOTNET_ENVIRONMENT Development --no-build --no-launch-profile
-) &
-pids+=($!)
+start_host() {
+    local name="$1"
+    local setup_fn="$2"
+    shift 2
+    (
+        set -o pipefail
+        "$setup_fn"
+        run_host "$@" 2>&1 | while IFS= read -r line; do
+            printf '[%s] %s\n' "$name" "$line"
+        done
+    ) &
+    pids+=("$!")
+    names+=("$name")
+}
 
-(
-    export_development_requests_consumers_settings
-    run_host "$REQUESTS_CONSUMERS_PROJECT" DOTNET_ENVIRONMENT Development --no-build --no-launch-profile
-) &
-pids+=($!)
+start_host "masters-consumers" export_development_masters_consumers_settings \
+    "$MASTERS_CONSUMERS_PROJECT" DOTNET_ENVIRONMENT Development --no-build --no-launch-profile
 
-(
-    export_development_requests_background_jobs_settings
-    run_host "$REQUESTS_BACKGROUND_JOBS_PROJECT" DOTNET_ENVIRONMENT Development --no-build --no-launch-profile
-) &
-pids+=($!)
+start_host "requests-consumers" export_development_requests_consumers_settings \
+    "$REQUESTS_CONSUMERS_PROJECT" DOTNET_ENVIRONMENT Development --no-build --no-launch-profile
 
-(
-    export_development_notification_signalr_settings
-    run_host "$NOTIFICATION_SIGNALR_PROJECT" ASPNETCORE_ENVIRONMENT Development --no-build \
-        --launch-profile NoMoreTears.Modules.Notification.HostSide.SignalR
-) &
-pids+=($!)
+start_host "requests-jobs" export_development_requests_background_jobs_settings \
+    "$REQUESTS_BACKGROUND_JOBS_PROJECT" DOTNET_ENVIRONMENT Development --no-build --no-launch-profile
 
-# Stop everything as soon as one host exits.
-wait -n
-status=$?
-info "A consumer host exited (code $status), stopping the others..."
-exit "$status"
+start_host "signalr" export_development_notification_signalr_settings \
+    "$NOTIFICATION_SIGNALR_PROJECT" ASPNETCORE_ENVIRONMENT Development --no-build \
+    --launch-profile NoMoreTears.Modules.Notification.HostSide.SignalR
+
+while true; do
+    for i in "${!pids[@]}"; do
+        pid="${pids[$i]}"
+        if ! kill -0 "$pid" 2>/dev/null; then
+            status=0
+            wait "$pid" || status=$?
+            echo >&2
+            echo "[ERROR] Host '${names[$i]}' exited unexpectedly (exit code: $status). Stopping the others..." >&2
+            exit "$status"
+        fi
+    done
+    sleep 1
+done
