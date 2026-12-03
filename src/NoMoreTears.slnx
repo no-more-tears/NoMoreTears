@@ -53,8 +53,38 @@
   </Folder>
   <Folder Name="/Modules/" />
   <Folder Name="/Modules/Dispatch/" />
+  <Folder Name="/Modules/Dispatch/Applications/" />
+  <Folder Name="/Modules/Dispatch/Applications/Handlers/">
+    <Project Path="Modules/Dispatch/Applications/Handlers/NoMoreTears.Modules.Dispatch.Applications.Handlers.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Dispatch/Applications/Services/">
+    <Project Path="Modules/Dispatch/Applications/Services/NoMoreTears.Modules.Dispatch.Applications.Services.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Dispatch/Contracts/">
+    <Project Path="Modules/Dispatch/Contracts/NoMoreTears.Modules.Dispatch.Contracts.csproj" />
+  </Folder>
   <Folder Name="/Modules/Dispatch/Domain/">
     <Project Path="Modules/Dispatch/Domain/NoMoreTears.Modules.Dispatch.Domain.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Dispatch/HostSide/" />
+  <Folder Name="/Modules/Dispatch/HostSide/BackgroundJobs/">
+    <Project Path="Modules/Dispatch/HostSide/BackgroundJobs/NoMoreTears.Modules.Dispatch.HostSide.BackgroundJobs.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Dispatch/HostSide/Consumers/">
+    <Project Path="Modules/Dispatch/HostSide/Consumers/NoMoreTears.Modules.Dispatch.HostSide.Consumers.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Dispatch/HostSide/Endpoints/">
+    <Project Path="Modules/Dispatch/HostSide/Endpoints/NoMoreTears.Modules.Dispatch.HostSide.Endpoints.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Dispatch/HostSide/Migrations/">
+    <Project Path="Modules/Dispatch/HostSide/Migrations/NoMoreTears.Modules.Dispatch.HostSide.Migrations.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Dispatch/Infrastructures/" />
+  <Folder Name="/Modules/Dispatch/Infrastructures/DataAccess/">
+    <Project Path="Modules/Dispatch/Infrastructures/DataAccess/NoMoreTears.Modules.Dispatch.Infrastructures.DataAccess.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Dispatch/Providers/">
+    <Project Path="Modules/Dispatch/Providers/NoMoreTears.Modules.Dispatch.Providers.csproj" />
   </Folder>
   <Folder Name="/Modules/Identity/" />
   <Folder Name="/Modules/Identity/Applications/" />
@@ -177,11 +207,38 @@
     <Project Path="Modules/Requests/Providers/NoMoreTears.Modules.Requests.Providers.csproj" />
   </Folder>
   <Folder Name="/Modules/Trust/" />
+  <Folder Name="/Modules/Trust/Applications/" />
+  <Folder Name="/Modules/Trust/Applications/Handlers/">
+    <Project Path="Modules/Trust/Applications/Handlers/NoMoreTears.Modules.Trust.Applications.Handlers.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Trust/Applications/Services/">
+    <Project Path="Modules/Trust/Applications/Services/NoMoreTears.Modules.Trust.Applications.Services.csproj" />
+  </Folder>
   <Folder Name="/Modules/Trust/Contracts/">
     <Project Path="Modules/Trust/Contracts/NoMoreTears.Modules.Trust.Contracts.csproj" />
   </Folder>
   <Folder Name="/Modules/Trust/Domain/">
     <Project Path="Modules/Trust/Domain/NoMoreTears.Modules.Trust.Domain.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Trust/HostSide/" />
+  <Folder Name="/Modules/Trust/HostSide/BackgroundJobs/">
+    <Project Path="Modules/Trust/HostSide/BackgroundJobs/NoMoreTears.Modules.Trust.HostSide.BackgroundJobs.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Trust/HostSide/Consumers/">
+    <Project Path="Modules/Trust/HostSide/Consumers/NoMoreTears.Modules.Trust.HostSide.Consumers.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Trust/HostSide/Endpoints/">
+    <Project Path="Modules/Trust/HostSide/Endpoints/NoMoreTears.Modules.Trust.HostSide.Endpoints.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Trust/HostSide/Migrations/">
+    <Project Path="Modules/Trust/HostSide/Migrations/NoMoreTears.Modules.Trust.HostSide.Migrations.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Trust/Infrastructures/" />
+  <Folder Name="/Modules/Trust/Infrastructures/DataAccess/">
+    <Project Path="Modules/Trust/Infrastructures/DataAccess/NoMoreTears.Modules.Trust.Infrastructures.DataAccess.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Trust/Providers/">
+    <Project Path="Modules/Trust/Providers/NoMoreTears.Modules.Trust.Providers.csproj" />
   </Folder>
   <Folder Name="/Shared/" />
   <Folder Name="/Shared/Common/" />

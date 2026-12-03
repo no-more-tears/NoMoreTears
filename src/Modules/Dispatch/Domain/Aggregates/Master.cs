@@ -7,14 +7,56 @@ using NoMoreTears.Shared.Domain;
 namespace NoMoreTears.Modules.Dispatch.Domain.Aggregates;
 
 /// <summary>
-///     Master as seen by Dispatch.
+///     Master as seen by Dispatch. The identifier is the master id (the Identity user id).
 /// </summary>
 public sealed class Master : AuditableEntity<Guid>
 {
+    private List<Guid> _categoryIds = [];
+
     /// <summary>
-    ///     Indicators used for scoring.
+    ///     Categories the master may receive, from the latest feed access snapshot of Masters.
     /// </summary>
-    public Performance Performance { get; private set; }
+    public IReadOnlyCollection<Guid> CategoryIds => _categoryIds.AsReadOnly();
+
+    /// <summary>
+    ///     Zone served by the master.
+    /// </summary>
+    public ServiceArea? ServiceArea { get; private set; }
+
+    /// <summary>
+    ///     Working hours of the master.
+    /// </summary>
+    public WorkSchedule? WorkSchedule { get; private set; }
+
+    /// <summary>
+    ///     Availability switch of the master.
+    /// </summary>
+    public bool IsAvailable { get; private set; }
+
+    /// <summary>
+    ///     End of an active suspension in Masters; <see cref="DateTimeOffset.MaxValue"/> means until it is lifted.
+    /// </summary>
+    public DateTimeOffset? SuspendedUntil { get; private set; }
+
+    /// <summary>
+    ///     Moment of the Masters state the feed access reflects; older states are ignored.
+    /// </summary>
+    public DateTimeOffset? AccessSnapshotAt { get; private set; }
+
+    /// <summary>
+    ///     Reputation from Trust, from 0 to 1.
+    /// </summary>
+    public double Reputation { get; private set; }
+
+    /// <summary>
+    ///     Moment Trust calculated the reputation; older calculations are ignored.
+    /// </summary>
+    public DateTimeOffset? ReputationCalculatedAt { get; private set; }
+
+    /// <summary>
+    ///     Total number of requests the master completed.
+    /// </summary>
+    public int CompletedRequests { get; private set; }
 
     /// <summary>
     ///     End of the cooldown after a refusal by the master.
@@ -27,7 +69,7 @@ public sealed class Master : AuditableEntity<Guid>
     public DateTimeOffset? LastAcceptedAt { get; private set; }
 
     /// <summary>
-    ///     Whether the master must pass MFA before accepting requests.
+    ///     Whether the master must pass the step-up verification because automation was suspected.
     /// </summary>
     public bool IsStepUpRequired { get; private set; }
 
@@ -43,10 +85,17 @@ public sealed class Master : AuditableEntity<Guid>
     /// </summary>
     public IReadOnlyCollection<ActiveAssignment> ActiveAssignments => _activeAssignments.AsReadOnly();
 
+    private readonly List<FinishedAssignment> _finishedAssignments = [];
+
+    /// <summary>
+    ///     Requests finished within the reliability period.
+    /// </summary>
+    public IReadOnlyCollection<FinishedAssignment> FinishedAssignments => _finishedAssignments.AsReadOnly();
+
     private readonly List<AcceptanceAttempt> _acceptanceAttempts = [];
 
     /// <summary>
-    ///     Latest acceptance attempts kept for the rate limit and automation detection.
+    ///     Latest acceptances with their reaction times, kept to detect automation.
     /// </summary>
     public IReadOnlyCollection<AcceptanceAttempt> AcceptanceAttempts => _acceptanceAttempts.AsReadOnly();
 
@@ -57,19 +106,20 @@ public sealed class Master : AuditableEntity<Guid>
     /// </summary>
     public IReadOnlyCollection<Measure> Measures => _measures.AsReadOnly();
 
-    private Master(
-        Guid id,
-        Performance performance)
+    private Master()
+    {
+    }
+
+    private Master(Guid id)
     {
         Id = id;
-        Performance = performance;
     }
 
     /// <summary>
-    ///     Creates the Dispatch view of a master, usually when Masters grants feed access.
+    ///     Creates the Dispatch view of a master, usually when Masters publishes the feed access.
     /// </summary>
     public static Master Create(
-        Guid masterId, 
+        Guid masterId,
         DateTimeOffset createdAt)
     {
         if (masterId == Guid.Empty)
@@ -77,68 +127,189 @@ public sealed class Master : AuditableEntity<Guid>
             throw new InvalidIdentifierException(nameof(masterId));
         }
 
-        var master = new Master(masterId, Performance.Initial);
+        var master = new Master(masterId);
         master.MarkAsCreated(createdAt);
 
         return master;
     }
 
     /// <summary>
-    ///     Replaces the indicators after a relevant event in Trust or Requests.
+    ///     Replaces the feed access with a newer state of Masters; returns <c>false</c> when the given state is older.
     /// </summary>
-    public void UpdatePerformance(
-        Performance performance,
-        DateTimeOffset updatedAt)
+    public bool RefreshAccess(
+        FeedAccess access,
+        DateTimeOffset snapshotAt)
     {
-        ArgumentNullException.ThrowIfNull(performance);
+        ArgumentNullException.ThrowIfNull(access);
 
-        Performance = performance;
-        MarkAsUpdated(updatedAt);
+        if (snapshotAt < AccessSnapshotAt)
+        {
+            return false;
+        }
+
+        _categoryIds = [.. access.CategoryIds];
+        ServiceArea = access.ServiceArea;
+        WorkSchedule = access.WorkSchedule;
+        IsAvailable = access.IsAvailable;
+        SuspendedUntil = access.SuspendedUntil;
+        AccessSnapshotAt = snapshotAt;
+        MarkAsUpdated(snapshotAt);
+
+        return true;
     }
 
     /// <summary>
-    ///     Builds the candidate profile of the master for a request.
+    ///     Replaces the reputation with a newer calculation of Trust; returns <c>false</c> when it is older.
+    /// </summary>
+    public bool UpdateReputation(
+        double reputation,
+        DateTimeOffset calculatedAt)
+    {
+        if (!double.IsFinite(reputation) || reputation < 0 || reputation > 1)
+        {
+            throw new InvalidScoringDataException($"'{nameof(reputation)}' must be from 0 to 1.");
+        }
+
+        if (calculatedAt < ReputationCalculatedAt)
+        {
+            return false;
+        }
+
+        Reputation = reputation;
+        ReputationCalculatedAt = calculatedAt;
+        MarkAsUpdated(calculatedAt);
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Returns whether the master is a candidate for a request of the category at the location (FR-DSP-01):
+    ///     a verified category, the zone covers the address, available, working and not suspended.
+    ///     The active requests limit and the cooldown are part of <see cref="ProfileFor"/>.
+    /// </summary>
+    public bool IsEligibleFor(
+        Guid categoryId,
+        Coordinates location,
+        DateTimeOffset moment)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+
+        return ServiceArea is not null
+            && WorkSchedule is not null
+            && IsAvailable
+            && _categoryIds.Contains(categoryId)
+            && !IsSuspendedAt(moment)
+            && ServiceArea.Covers(location)
+            && WorkSchedule.IsWorkingAt(moment);
+    }
+
+    /// <summary>
+    ///     Returns whether the master receives requests at the given moment regardless of the address:
+    ///     has verified categories, is available, working and not suspended.
+    /// </summary>
+    public bool IsReceivingRequestsAt(DateTimeOffset moment)
+    {
+        return WorkSchedule is not null
+            && IsAvailable
+            && _categoryIds.Count > 0
+            && !IsSuspendedAt(moment)
+            && WorkSchedule.IsWorkingAt(moment);
+    }
+
+    /// <summary>
+    ///     Returns whether a suspension from Masters is in effect at the given moment.
+    /// </summary>
+    public bool IsSuspendedAt(DateTimeOffset moment) => SuspendedUntil is { } until && moment < until;
+
+    /// <summary>
+    ///     Calculates the indicators used for scoring at the given moment.
+    /// </summary>
+    public Performance PerformanceAt(DateTimeOffset moment)
+    {
+        var reliabilityStart = moment - DispatchRules.ReliabilityPeriod;
+        var fairnessStart = moment - DispatchRules.FairnessPeriod;
+
+        var counted = _finishedAssignments
+            .Where(assignment => assignment.CountsForReliability && assignment.FinishedAt > reliabilityStart)
+            .ToList();
+
+        var completionRate = counted.Count == 0
+            ? 0
+            : (double)counted.Count(assignment => assignment.Outcome is AssignmentOutcome.Completed) / counted.Count;
+        var noShowRate = counted.Count == 0
+            ? 0
+            : (double)counted.Count(assignment => assignment.Outcome is AssignmentOutcome.NoShow) / counted.Count;
+        var acceptedLastWeek = _activeAssignments.Count(assignment => assignment.AcceptedAt > fairnessStart)
+            + _finishedAssignments.Count(assignment => assignment.AcceptedAt > fairnessStart);
+
+        return Performance.Of(Reputation, completionRate, noShowRate, CompletedRequests, acceptedLastWeek);
+    }
+
+    /// <summary>
+    ///     Builds the candidate profile of the master for a request at the location.
     /// </summary>
     public CandidateProfile ProfileFor(
-        double distanceInKilometers,
-        double serviceRadiusInKilometers,
+        Coordinates location,
         DispatchPolicy policy,
         DateTimeOffset moment)
     {
+        ArgumentNullException.ThrowIfNull(location);
         ArgumentNullException.ThrowIfNull(policy);
+
+        if (ServiceArea is null)
+        {
+            throw new InvalidScoringDataException("The master has no service area.");
+        }
 
         return CandidateProfile.Of(
             Id,
-            Performance,
-            distanceInKilometers,
-            serviceRadiusInKilometers,
+            PerformanceAt(moment),
+            ServiceArea.DistanceInKilometersTo(location),
+            ServiceArea.ReachInKilometers,
             CanTakeOnAt(policy, moment),
             IsExcludedFromWaveOneAt(moment),
             HasActiveMeasure(MeasureKind.Restriction, moment));
     }
 
     /// <summary>
-    ///     Registers an attempt to accept a request and checks the rate limit and automation.
-    ///     Persist the attempt even if the acceptance itself fails.
+    ///     Takes on a request accepted in Requests. A repeated acceptance of the same request is ignored.
     /// </summary>
-    public bool RegisterAcceptanceAttempt(
-        TimeSpan reactionTime,
-        DispatchPolicy policy,
-        DateTimeOffset attemptedAt)
+    public void TakeOn(
+        Guid requestId,
+        DateTimeOffset acceptedAt)
     {
-        ArgumentNullException.ThrowIfNull(policy);
-
-        var windowStart = attemptedAt - DispatchRules.AcceptanceAttemptWindow;
-        var limit = policy.Limits.AcceptanceAttemptsPerMinute;
-
-        if (_acceptanceAttempts.Count(attempt => attempt.AttemptedAt > windowStart) >= limit)
+        if (HasActiveAssignment(requestId))
         {
-            throw new AcceptanceRateLimitExceededException(limit);
+            return;
         }
 
-        _acceptanceAttempts.Add(AcceptanceAttempt.Of(attemptedAt, reactionTime));
-        ForgetOldAttempts(limit);
-        MarkAsUpdated(attemptedAt);
+        _activeAssignments.Add(ActiveAssignment.Of(requestId, acceptedAt));
+
+        if (LastAcceptedAt is null || acceptedAt > LastAcceptedAt)
+        {
+            LastAcceptedAt = acceptedAt;
+        }
+
+        MarkAsUpdated(acceptedAt);
+    }
+
+    /// <summary>
+    ///     Returns whether the request is among the active requests of the master.
+    /// </summary>
+    public bool HasActiveAssignment(Guid requestId) =>
+        _activeAssignments.Exists(assignment => assignment.RequestId == requestId);
+
+    /// <summary>
+    ///     Records the reaction time of an acceptance and checks for automation (FR-DSP-07).
+    ///     Returns <c>true</c> when automation is suspected for the first time since the last step-up confirmation.
+    /// </summary>
+    public bool RecordReaction(
+        TimeSpan reactionTime,
+        DateTimeOffset acceptedAt)
+    {
+        _acceptanceAttempts.Add(AcceptanceAttempt.Of(acceptedAt, reactionTime));
+        ForgetOldAttempts();
+        MarkAsUpdated(acceptedAt);
 
         if (IsStepUpRequired || !LooksAutomated())
         {
@@ -146,34 +317,83 @@ public sealed class Master : AuditableEntity<Guid>
         }
 
         IsStepUpRequired = true;
-        AutomationSuspectedAt = attemptedAt;
+        AutomationSuspectedAt = acceptedAt;
 
         return true;
     }
 
     /// <summary>
-    ///     Clears the step-up requirement after the master passed MFA.
+    ///     Returns the median of the latest reaction times used to detect automation.
+    /// </summary>
+    public TimeSpan? MedianReactionTime()
+    {
+        if (_acceptanceAttempts.Count < DispatchRules.AutomationSampleSize)
+        {
+            return null;
+        }
+
+        var reactions = _acceptanceAttempts
+            .OrderByDescending(attempt => attempt.AttemptedAt)
+            .Take(DispatchRules.AutomationSampleSize)
+            .Select(attempt => attempt.ReactionTime)
+            .Order()
+            .ToArray();
+
+        var middle = reactions.Length / 2;
+
+        return reactions.Length % 2 == 1
+            ? reactions[middle]
+            : (reactions[middle - 1] + reactions[middle]) / 2;
+    }
+
+    /// <summary>
+    ///     Clears the step-up requirement after a human confirmed that the master is not automated.
     /// </summary>
     public void ConfirmStepUp(DateTimeOffset confirmedAt)
     {
+        if (!IsStepUpRequired)
+        {
+            throw new StepUpNotRequiredException();
+        }
+
         IsStepUpRequired = false;
         _acceptanceAttempts.Clear();
         MarkAsUpdated(confirmedAt);
     }
 
     /// <summary>
-    ///     Frees the slot of a request that was completed, failed by a no-show or cancelled by the client.
+    ///     Frees the slot of a completed request and counts the completion.
     /// </summary>
-    public void Release(
+    public void Complete(
         Guid requestId,
-        DateTimeOffset releasedAt)
+        DateTimeOffset completedAt)
     {
-        _activeAssignments.Remove(FindAssignment(requestId));
-        MarkAsUpdated(releasedAt);
+        Finish(requestId, AssignmentOutcome.Completed, completedAt);
+        CompletedRequests++;
     }
 
     /// <summary>
-    ///     Frees the slot of a request refused by the master and starts the cooldown.
+    ///     Frees the slot of a request failed by a no-show of the master.
+    /// </summary>
+    public void RecordNoShow(
+        Guid requestId,
+        DateTimeOffset reportedAt)
+    {
+        Finish(requestId, AssignmentOutcome.NoShow, reportedAt);
+    }
+
+    /// <summary>
+    ///     Frees the slot of a request cancelled by the client after acceptance.
+    /// </summary>
+    public void ReleaseAfterCancellation(
+        Guid requestId,
+        DateTimeOffset cancelledAt)
+    {
+        Finish(requestId, AssignmentOutcome.CancelledByClient, cancelledAt);
+    }
+
+    /// <summary>
+    ///     Frees the slot of a request refused by the master and starts the cooldown (FR-DSP-06).
     /// </summary>
     public void ReleaseAfterRefusal(
         Guid requestId,
@@ -182,7 +402,7 @@ public sealed class Master : AuditableEntity<Guid>
     {
         ArgumentNullException.ThrowIfNull(policy);
 
-        _activeAssignments.Remove(FindAssignment(requestId));
+        Finish(requestId, AssignmentOutcome.RefusedByMaster, refusedAt);
 
         var cooldownUntil = refusedAt + policy.Limits.CooldownAfterRefusal;
 
@@ -190,12 +410,10 @@ public sealed class Master : AuditableEntity<Guid>
         {
             CooldownUntil = cooldownUntil;
         }
-
-        MarkAsUpdated(refusedAt);
     }
 
     /// <summary>
-    ///     Applies a measure from Trust.
+    ///     Applies an effect of a Trust measure. One Trust measure may have several effects.
     /// </summary>
     public void ApplyMeasure(
         Guid measureId,
@@ -203,7 +421,7 @@ public sealed class Master : AuditableEntity<Guid>
         DateTimeOffset startsAt,
         DateTimeOffset? endsAt)
     {
-        if (_measures.Exists(measure => measure.Id == measureId))
+        if (_measures.Exists(measure => measure.Id == measureId && measure.Kind == kind))
         {
             throw new MeasureAlreadyAppliedException(measureId);
         }
@@ -213,28 +431,46 @@ public sealed class Master : AuditableEntity<Guid>
     }
 
     /// <summary>
-    ///     Lifts a measure, for example after a human review or an appeal.
+    ///     Returns whether a Trust measure with the identifier was applied.
+    /// </summary>
+    public bool HasMeasure(Guid measureId) => _measures.Exists(measure => measure.Id == measureId);
+
+    /// <summary>
+    ///     Lifts all effects of a Trust measure, for example after a human review or an appeal.
     /// </summary>
     public void LiftMeasure(
         Guid measureId,
         DateTimeOffset liftedAt)
     {
-        var measure = _measures.Find(applied => applied.Id == measureId)
-            ?? throw new MeasureNotFoundException(measureId);
+        var applied = _measures.Where(measure => measure.Id == measureId).ToList();
 
-        measure.Lift(liftedAt);
+        if (applied.Count == 0)
+        {
+            throw new MeasureNotFoundException(measureId);
+        }
+
+        foreach (var measure in applied.Where(measure => measure.LiftedAt is null))
+        {
+            measure.Lift(liftedAt);
+        }
+
         MarkAsUpdated(liftedAt);
     }
 
     /// <summary>
-    ///     Returns whether the master is below the active requests limit and not cooling down.
+    ///     Returns whether the master can be offered more requests: below the active requests limit,
+    ///     not cooling down, not throttled and without a pending step-up verification.
     /// </summary>
     public bool CanTakeOnAt(
         DispatchPolicy policy,
         DateTimeOffset moment)
     {
         ArgumentNullException.ThrowIfNull(policy);
-        return _activeAssignments.Count < policy.Limits.ActiveRequestsLimit && !IsCoolingDownAt(moment);
+
+        return _activeAssignments.Count < policy.Limits.ActiveRequestsLimit
+            && !IsCoolingDownAt(moment)
+            && NextAcceptanceAllowedAt(policy, moment) is null
+            && !IsStepUpRequiredAt(moment);
     }
 
     /// <summary>
@@ -243,56 +479,9 @@ public sealed class Master : AuditableEntity<Guid>
     public bool IsCoolingDownAt(DateTimeOffset moment) => CooldownEndAt(moment) is not null;
 
     /// <summary>
-    ///     Returns whether the master must not be offered requests in wave 1.
+    ///     Returns the end of the cooldown in effect at the given moment.
     /// </summary>
-    public bool IsExcludedFromWaveOneAt(DateTimeOffset moment)
-    {
-        return HasActiveMeasure(MeasureKind.Restriction, moment) || HasActiveMeasure(MeasureKind.WaveOneExclusion, moment);
-    }
-
-    /// <summary>
-    ///     Checks that the master can accept one more request.
-    /// </summary>
-    internal void EnsureCanTakeOn(
-        DispatchPolicy policy,
-        DateTimeOffset moment)
-    {
-        if (IsStepUpRequired)
-        {
-            throw new StepUpVerificationRequiredException();
-        }
-
-        if (CooldownEndAt(moment) is { } cooldownEnd)
-        {
-            throw new MasterCoolingDownException(cooldownEnd);
-        }
-
-        if (_activeAssignments.Count >= policy.Limits.ActiveRequestsLimit)
-        {
-            throw new ActiveRequestsLimitReachedException(policy.Limits.ActiveRequestsLimit);
-        }
-
-        if (HasActiveMeasure(MeasureKind.AcceptanceThrottle, moment)
-            && LastAcceptedAt + policy.Limits.ThrottledAcceptanceInterval is { } nextAllowedAt
-            && moment < nextAllowedAt)
-        {
-            throw new AcceptanceThrottledException(nextAllowedAt);
-        }
-    }
-
-    /// <summary>
-    ///     Takes on an accepted request. Called by <see cref="Distribution.Accept"/> after all checks.
-    /// </summary>
-    internal void TakeOn(
-        Guid requestId,
-        DateTimeOffset acceptedAt)
-    {
-        _activeAssignments.Add(ActiveAssignment.Of(requestId, acceptedAt));
-        LastAcceptedAt = acceptedAt;
-        MarkAsUpdated(acceptedAt);
-    }
-
-    private DateTimeOffset? CooldownEndAt(DateTimeOffset moment)
+    public DateTimeOffset? CooldownEndAt(DateTimeOffset moment)
     {
         var ends = _measures
             .Where(measure => measure.Kind is MeasureKind.Cooldown && measure.IsActiveAt(moment))
@@ -307,6 +496,44 @@ public sealed class Master : AuditableEntity<Guid>
         return ends.Count == 0 ? null : ends.Max();
     }
 
+    /// <summary>
+    ///     Returns when a throttled master may get requests again, or <c>null</c> when the master is not throttled.
+    /// </summary>
+    public DateTimeOffset? NextAcceptanceAllowedAt(
+        DispatchPolicy policy,
+        DateTimeOffset moment)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+
+        if (!HasActiveMeasure(MeasureKind.AcceptanceThrottle, moment) || LastAcceptedAt is null)
+        {
+            return null;
+        }
+
+        var nextAllowedAt = LastAcceptedAt.Value + policy.Limits.ThrottledAcceptanceInterval;
+
+        return moment < nextAllowedAt ? nextAllowedAt : null;
+    }
+
+    /// <summary>
+    ///     Returns whether the master must pass the step-up verification: after suspected automation or by a Trust measure.
+    /// </summary>
+    public bool IsStepUpRequiredAt(DateTimeOffset moment) =>
+        IsStepUpRequired || HasActiveMeasure(MeasureKind.StepUpVerification, moment);
+
+    /// <summary>
+    ///     Returns whether the master must not be offered requests in wave 1.
+    /// </summary>
+    public bool IsExcludedFromWaveOneAt(DateTimeOffset moment)
+    {
+        return HasActiveMeasure(MeasureKind.Restriction, moment) || HasActiveMeasure(MeasureKind.WaveOneExclusion, moment);
+    }
+
+    /// <summary>
+    ///     Returns whether the score of the master is lowered at the given moment.
+    /// </summary>
+    public bool IsRestrictedAt(DateTimeOffset moment) => HasActiveMeasure(MeasureKind.Restriction, moment);
+
     private bool HasActiveMeasure(
         MeasureKind kind,
         DateTimeOffset moment)
@@ -314,43 +541,30 @@ public sealed class Master : AuditableEntity<Guid>
         return _measures.Exists(measure => measure.Kind == kind && measure.IsActiveAt(moment));
     }
 
-    private bool LooksAutomated()
+    private void Finish(
+        Guid requestId,
+        AssignmentOutcome outcome,
+        DateTimeOffset finishedAt)
     {
-        if (_acceptanceAttempts.Count < DispatchRules.AutomationSampleSize)
-        {
-            return false;
-        }
+        var assignment = _activeAssignments.Find(active => active.RequestId == requestId)
+            ?? throw new ActiveAssignmentNotFoundException(requestId);
 
-        var reactions = _acceptanceAttempts
-            .OrderByDescending(attempt => attempt.AttemptedAt)
-            .Take(DispatchRules.AutomationSampleSize)
-            .Select(attempt => attempt.ReactionTime)
-            .Order()
-            .ToArray();
-
-        var middle = reactions.Length / 2;
-        var median = reactions.Length % 2 == 1
-            ? reactions[middle]
-            : (reactions[middle - 1] + reactions[middle]) / 2;
-
-        return median < DispatchRules.AutomationReactionThreshold;
+        _activeAssignments.Remove(assignment);
+        _finishedAssignments.Add(FinishedAssignment.Of(assignment, outcome, finishedAt));
+        _finishedAssignments.RemoveAll(finished => finished.FinishedAt <= finishedAt - DispatchRules.ReliabilityPeriod);
+        MarkAsUpdated(finishedAt);
     }
 
-    private void ForgetOldAttempts(int limit)
-    {
-        var keep = Math.Max(limit, DispatchRules.AutomationSampleSize);
+    private bool LooksAutomated() =>
+        MedianReactionTime() is { } median && median < DispatchRules.AutomationReactionThreshold;
 
+    private void ForgetOldAttempts()
+    {
         _acceptanceAttempts.Sort((left, right) => left.AttemptedAt.CompareTo(right.AttemptedAt));
 
-        if (_acceptanceAttempts.Count > keep)
+        if (_acceptanceAttempts.Count > DispatchRules.AutomationSampleSize)
         {
-            _acceptanceAttempts.RemoveRange(0, _acceptanceAttempts.Count - keep);
+            _acceptanceAttempts.RemoveRange(0, _acceptanceAttempts.Count - DispatchRules.AutomationSampleSize);
         }
-    }
-
-    private ActiveAssignment FindAssignment(Guid requestId)
-    {
-        return _activeAssignments.Find(assignment => assignment.RequestId == requestId)
-            ?? throw new ActiveAssignmentNotFoundException(requestId);
     }
 }

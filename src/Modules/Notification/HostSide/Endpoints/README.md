@@ -64,6 +64,11 @@
 | `requests.request.expired` | `requestId`, `acceptanceDeadline` (клієнту) |
 | `requests.media.completed` | `requestId`, `uploadId`, `mediaFileId`, `fileName` (клієнту) |
 | `requests.media.failed` | `requestId`, `uploadId`, `fileName`, `reason` (клієнту) |
+| `dispatch.feed.offered` | `requestId`, `distributionId`, `categoryId`, `wave`, `acceptanceDeadline` (кожному майстру хвилі) |
+| `trust.incident.opened` | `incidentId`, `kind`, `requestId`, `subjectRole` (суб'єкту інциденту) |
+| `trust.incident.decided` | `incidentId`, `kind`, `requestId`, `outcome`, `appealDeadline` (суб'єкту та скаржнику) |
+| `trust.sanction.imposed` | `sanctionId`, `kind`, `step`, `incidentId`, `expiresAt` (суб'єкту санкції) |
+| `trust.measure.applied` | `measureId`, `rule`, `effects` (через кому), `expiresAt` (суб'єкту заходу) |
 
 ## 1. HTTP (WebApi)
 

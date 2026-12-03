@@ -34,6 +34,11 @@ public sealed class AuditEntry
     /// </summary>
     public DateTimeOffset OccurredAt { get; }
 
+    private AuditEntry()
+    {
+        Actor = null!;
+    }
+
     private AuditEntry(
         Guid id,
         AuditAction action,
@@ -43,7 +48,8 @@ public sealed class AuditEntry
     {
         Id = id;
         Action = action;
-        Actor = actor;
+        // Each entry keeps its own copy: Actor.System is one shared instance.
+        Actor = actor with { };
         Details = details;
         OccurredAt = occurredAt;
     }

@@ -41,6 +41,31 @@ public static class SignalRules
     public static readonly TimeSpan YoungAccountAge = TimeSpan.FromDays(7);
 
     /// <summary>
+    ///     Period of the repeated client–master pair signal.
+    /// </summary>
+    public static readonly TimeSpan RepeatedPairPeriod = TimeSpan.FromDays(30);
+
+    /// <summary>
+    ///     Period of the repeated no-shows rule.
+    /// </summary>
+    public static readonly TimeSpan RepeatedNoShowsPeriod = TimeSpan.FromDays(30);
+
+    /// <summary>
+    ///     Period of the cancellation series rule of a master.
+    /// </summary>
+    public static readonly TimeSpan MasterCancellationSeriesPeriod = TimeSpan.FromDays(7);
+
+    /// <summary>
+    ///     Period of the client abuse rule.
+    /// </summary>
+    public static readonly TimeSpan ClientAbusePeriod = TimeSpan.FromDays(30);
+
+    /// <summary>
+    ///     Period of rejected complaints after which complaints require media evidence.
+    /// </summary>
+    public static readonly TimeSpan FalseComplaintsPeriod = TimeSpan.FromDays(90);
+
+    /// <summary>
     ///     Returns whether the 5-star reviews from young accounts within 24 hours make a rating burst.
     /// </summary>
     public static bool IsRatingBurst(int fiveStarReviewsFromYoungAccountsLastDay)

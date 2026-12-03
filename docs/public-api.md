@@ -36,11 +36,15 @@
 | Identity | [Identity/Endpoints/README.md](https://github.com/no-more-tears/NoMoreTears/blob/main/src/Modules/Identity/HostSide/Endpoints/README.md) |
 | Masters | [Masters/Endpoints/README.md](https://github.com/no-more-tears/NoMoreTears/blob/main/src/Modules/Masters/HostSide/Endpoints/README.md) |
 | Requests | [Requests/Endpoints/README.md](https://github.com/no-more-tears/NoMoreTears/blob/main/src/Modules/Requests/HostSide/Endpoints/README.md) |
+| Dispatch | [Dispatch/Endpoints/README.md](https://github.com/no-more-tears/NoMoreTears/blob/main/src/Modules/Dispatch/HostSide/Endpoints/README.md) |
+| Trust | [Trust/Endpoints/README.md](https://github.com/no-more-tears/NoMoreTears/blob/main/src/Modules/Trust/HostSide/Endpoints/README.md) |
 | Notification (HTTP + SignalR) | [Notification/Endpoints/README.md](https://github.com/no-more-tears/NoMoreTears/blob/main/src/Modules/Notification/HostSide/Endpoints/README.md) |
 
 ### Асинхронні операції
 
 - Завантаження файлів (Masters, фото заявок Requests) повертає `202 Accepted` із заголовком `Location` на ресурс статусу. Результат приходить SignalR-сповіщенням.
 - Строки заявок (прострочення очікування, автоматичне завершення) обробляє фоновий хост Requests, тому статус змінюється із затримкою до хвилини після строку.
+- Стрічка майстра (Dispatch) будується з подій Requests і Masters, тому опублікована заявка з'являється в ній із невеликою затримкою. Наступну хвилю відкриває фоновий хост Dispatch із затримкою до 15 секунд після закінчення вікна хвилі. Майстри нової хвилі отримують SignalR-сповіщення `dispatch.feed.offered`. Стрічку варто оновлювати не частіше ніж раз на `refreshAfterSeconds` (30 секунд).
+- Репутація, знімки заявок і автоматичні заходи Trust оновлюються з подій Requests, Masters і Dispatch із невеликою затримкою. Файли доказів Trust завантажуються синхронно (`POST /api/trust/evidence-files` повертає `200 OK`). Фоновий хост Trust щохвилини закриває інциденти з минулим строком апеляції, ескалює неперевірені заходи і завершує заходи з минулим строком, а щогодини перераховує застарілі репутації.
 - Листи (Identity) надсилає модуль Notification асинхронно, після фіксації транзакції (transactional outbox).
 - Одночасна зміна того самого ресурсу повертає `409 Conflict`: дані треба перечитати й повторити дію.

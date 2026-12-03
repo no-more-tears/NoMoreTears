@@ -8,5 +8,6 @@ public enum MeasureKind
     Restriction,
     WaveOneExclusion,
     Cooldown,
-    AcceptanceThrottle
+    AcceptanceThrottle,
+    StepUpVerification
 }

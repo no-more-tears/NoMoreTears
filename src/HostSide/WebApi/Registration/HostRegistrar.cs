@@ -1,7 +1,9 @@
-﻿using NoMoreTears.Modules.Identity.Providers;
+﻿using NoMoreTears.Modules.Dispatch.Providers;
+using NoMoreTears.Modules.Identity.Providers;
 using NoMoreTears.Modules.Masters.Providers;
 using NoMoreTears.Modules.Notification.Providers;
 using NoMoreTears.Modules.Requests.Providers;
+using NoMoreTears.Modules.Trust.Providers;
 using NoMoreTears.Shared.Common.Authorization;
 using NoMoreTears.Shared.Common.Authorization.Registration;
 using NoMoreTears.Shared.HostSide.WebApi.Modules.Caching;
@@ -31,7 +33,9 @@ public static class HostRegistrar
                 new NotificationModule(),
                 new IdentityModule(),
                 new MastersModule(),
-                new RequestsModule())
+                new RequestsModule(),
+                new DispatchModule(),
+                new TrustModule())
                 .AddRabbitMq(configuration);
 
         /// <summary>

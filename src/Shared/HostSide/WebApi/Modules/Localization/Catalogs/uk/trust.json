@@ -51,5 +51,36 @@
   "The measure can be escalated only after {0}.": "Захід можна ескалювати лише після {0}.",
   "The measure has not reached its end.": "Строк дії заходу ще не минув.",
   "A measure is reviewed by PlatformSupport or PlatformAdministrator.": "Захід переглядає PlatformSupport або PlatformAdministrator.",
-  "An escalated measure is reviewed by PlatformAdministrator.": "Ескальований захід переглядає PlatformAdministrator."
+  "An escalated measure is reviewed by PlatformAdministrator.": "Ескальований захід переглядає PlatformAdministrator.",
+
+  // Modules/Trust/Applications.
+  "A client can act only on the own behalf.": "Клієнт може діяти лише від власного імені.",
+  "A participant can act only on the own behalf.": "Учасник може діяти лише від власного імені.",
+  "A review of request '{0}' has already been left.": "Відгук на заявку '{0}' уже залишено.",
+  "Only a participant of the request can complain.": "Поскаржитися може лише учасник заявки.",
+  "Request '{0}' already has an open incident.": "Заявка '{0}' уже має відкритий інцидент.",
+  "Request '{0}' is unknown to Trust.": "Заявка '{0}' невідома модулю довіри.",
+  "Master '{0}' is unknown to Trust.": "Майстер '{0}' невідомий модулю довіри.",
+  "Incident '{0}' was not found.": "Інцидент '{0}' не знайдено.",
+  "Incident '{0}' already has a sanction of this party.": "Інцидент '{0}' уже має санкцію щодо цієї сторони.",
+  "Sanction '{0}' was not found.": "Санкцію '{0}' не знайдено.",
+  "Temporary measure '{0}' was not found.": "Тимчасовий захід '{0}' не знайдено.",
+  "Evidence '{0}' was not found.": "Доказ '{0}' не знайдено.",
+  "Evidence file '{0}' was not found.": "Файл доказів '{0}' не знайдено.",
+  "The evidence file was not found.": "Файл доказів не знайдено.",
+  "File is required.": "Потрібно передати файл.",
+  "File must not be empty.": "Файл не може бути порожнім.",
+  "Content type is required.": "Потрібно вказати тип вмісту.",
+  "File index must not be negative.": "Номер файлу не може бути від'ємним.",
+  "Party role '{0}' is unknown.": "Роль сторони '{0}' невідома.",
+  "Incident kind '{0}' is unknown.": "Тип інциденту '{0}' невідомий.",
+  "Incident status '{0}' is unknown.": "Статус інциденту '{0}' невідомий.",
+  "Measure status '{0}' is unknown.": "Статус заходу '{0}' невідомий.",
+  "Decision outcome '{0}' is unknown.": "Результат рішення '{0}' невідомий.",
+  "Appeal outcome '{0}' is unknown.": "Результат апеляції '{0}' невідомий.",
+  "Automatic rule '{0}' is unknown.": "Автоматичне правило '{0}' невідоме.",
+
+  // Field names of Trust validators ("{0} is required.").
+  "Evidence id": "Ідентифікатор доказу",
+  "User id": "Ідентифікатор користувача"
 }

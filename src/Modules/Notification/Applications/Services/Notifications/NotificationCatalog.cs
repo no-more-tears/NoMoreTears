@@ -26,6 +26,9 @@ public static class NotificationCatalog
     private const string SanctionsLink = "/master/profile/sanctions";
     private const string ClientRequestsLink = "/requests";
     private const string MasterJobsLink = "/master/jobs";
+    private const string MasterFeedLink = "/master/feed";
+    private const string IncidentsLink = "/incidents";
+    private const string RestrictionsLink = "/restrictions";
 
     private static readonly FrozenDictionary<string, NotificationDefinition> Definitions =
         new Dictionary<string, NotificationDefinition>(StringComparer.Ordinal)
@@ -53,7 +56,12 @@ public static class NotificationCatalog
             [NotificationTypes.RequestCancelled] = new(NotificationCategory.Request, NotificationSeverity.Warning, MasterJobsLink),
             [NotificationTypes.RequestExpired] = new(NotificationCategory.Request, NotificationSeverity.Warning, ClientRequestsLink),
             [NotificationTypes.RequestMediaCompleted] = new(NotificationCategory.Request, NotificationSeverity.Success, ClientRequestsLink),
-            [NotificationTypes.RequestMediaFailed] = new(NotificationCategory.Request, NotificationSeverity.Warning, ClientRequestsLink)
+            [NotificationTypes.RequestMediaFailed] = new(NotificationCategory.Request, NotificationSeverity.Warning, ClientRequestsLink),
+            [NotificationTypes.RequestOffered] = new(NotificationCategory.Request, NotificationSeverity.Info, MasterFeedLink),
+            [NotificationTypes.TrustIncidentOpened] = new(NotificationCategory.Dispute, NotificationSeverity.Warning, IncidentsLink),
+            [NotificationTypes.TrustIncidentDecided] = new(NotificationCategory.Dispute, NotificationSeverity.Info, IncidentsLink),
+            [NotificationTypes.TrustSanctionImposed] = new(NotificationCategory.Sanction, NotificationSeverity.Critical, RestrictionsLink),
+            [NotificationTypes.TrustMeasureApplied] = new(NotificationCategory.Sanction, NotificationSeverity.Warning, RestrictionsLink)
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>

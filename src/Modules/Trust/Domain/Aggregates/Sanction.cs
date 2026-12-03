@@ -71,6 +71,14 @@ public sealed class Sanction
     /// </summary>
     public bool IsStepSkipped => Step.Value > LadderStep.Value;
 
+    private Sanction()
+    {
+        Subject = null!;
+        Step = null!;
+        LadderStep = null!;
+        Justification = null!;
+    }
+
     private Sanction(
         Guid id,
         Guid incidentId,
@@ -83,7 +91,7 @@ public sealed class Sanction
     {
         Id = id;
         IncidentId = incidentId;
-        Subject = subject;
+        Subject = subject with { };
         Step = step;
         LadderStep = ladderStep;
         Kind = step.KindFor(subject.Role);

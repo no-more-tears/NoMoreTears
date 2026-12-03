@@ -3,12 +3,6 @@
   "Cannot {0} a distribution in status '{1}'.": "Дія «{0:t}» недоступна для розподілу заявки у статусі «{1:t}».",
   "The request has already been accepted.": "Заявку вже прийнято.",
   "The request is not offered to master '{0}'.": "Заявку не запропоновано майстру '{0}'.",
-  "Additional verification with MFA is required before accepting requests.": "Перед прийняттям заявок потрібна додаткова перевірка через MFA.",
-  "A master can have at most {0} active requests.": "Майстер може мати не більше ніж {0} {0:plural:активну заявку|активні заявки|активних заявок}.",
-  "At most {0} acceptance attempts per minute are allowed.": "Дозволено не більше ніж {0} {0:plural:спробу|спроби|спроб} прийняття за хвилину.",
-  "Arrival interval '{0}' is not one of the allowed intervals.": "Інтервал прибуття '{0}' не входить до дозволених.",
-  "The master cannot accept requests until {0}.": "Майстер не може приймати заявки до {0}.",
-  "The next acceptance is allowed from {0}.": "Наступне прийняття дозволено з {0}.",
   "Request '{0}' is not active for the master.": "Заявка '{0}' не є активною для майстра.",
   "Master '{0}' is given as a candidate more than once.": "Майстра '{0}' передано як кандидата більше одного разу.",
   "The distribution uses policy '{0}', but policy '{1}' was given.": "Розподіл використовує політику '{0}', але передано політику '{1}'.",
@@ -19,6 +13,10 @@
   "Measure '{0}' has already been lifted.": "Захід '{0}' уже знято.",
   "Measure kind '{0}' is unknown.": "Тип заходу '{0}' невідомий.",
   "A measure must end after it starts.": "Захід має завершуватися після початку.",
+  "The master is not waiting for a step-up verification.": "Майстер не очікує на додаткову перевірку.",
+  "The master has no service area.": "Майстер не має зони обслуговування.",
+  "Service polygon must contain at least {0} distinct vertices.": "Полігон зони обслуговування має містити щонайменше {0} {0:plural:різну вершину|різні вершини|різних вершин}.",
+  "Reputation must be from 0 to 1.": "Репутація має бути від 0 до 1.",
 
   // Dispatch policy and scoring data.
   "Scoring weights must be non-negative numbers.": "Ваги скорингу мають бути невід'ємними числами.",
@@ -40,5 +38,27 @@
   "Only the last wave must be final.": "Фінальною має бути лише остання хвиля.",
   "Each wave must offer the request to a larger share of candidates.": "Кожна наступна хвиля має охоплювати більшу частку кандидатів.",
   "Minimum number of candidates must not be negative.": "Мінімальна кількість кандидатів не може бути від'ємною.",
-  "Top share of an intermediate wave must be greater than 0 and less than 1.": "Верхня частка проміжної хвилі має бути більшою за 0 і меншою за 1."
+  "Top share of an intermediate wave must be greater than 0 and less than 1.": "Верхня частка проміжної хвилі має бути більшою за 0 і меншою за 1.",
+  "A policy version cannot take effect in the past.": "Версія параметрів розподілу не може набувати чинності в минулому.",
+
+  // Modules/Dispatch/Applications.
+  "Distribution '{0}' was not found.": "Розподіл заявки '{0}' не знайдено.",
+  "Distribution status '{0}' is unknown.": "Статус розподілу заявки '{0}' невідомий.",
+  "Master '{0}' is unknown to Dispatch.": "Майстер '{0}' ще не відомий модулю розподілу.",
+  "Request '{0}' is not in the feed.": "Заявки '{0}' немає у стрічці.",
+  "Dispatch policy '{0}' was not found.": "Версію параметрів розподілу '{0}' не знайдено.",
+  "Publication number must be greater than 0.": "Номер публікації має бути більшим за 0.",
+  "Outcome '{0}' is unknown.": "Результат '{0}' невідомий.",
+  "Measure kinds are required.": "Потрібно вказати типи заходу.",
+  "Measure kinds contain an unknown kind.": "Серед типів заходу є невідомий тип.",
+  "Scoring weights are required.": "Потрібно вказати ваги скорингу.",
+  "Waves are required.": "Потрібно вказати план хвиль.",
+  "Newcomer quota is required.": "Потрібно вказати квоту новачків.",
+  "Master limits are required.": "Потрібно вказати ліміти майстра.",
+
+  // Field names of Dispatch validators ("{0} is required.").
+  "Distribution id": "Ідентифікатор розподілу",
+  "Policy id": "Ідентифікатор версії параметрів",
+  "Arbiter id": "Ідентифікатор арбітра",
+  "Administrator id": "Ідентифікатор адміністратора"
 }

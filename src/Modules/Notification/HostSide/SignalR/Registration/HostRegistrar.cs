@@ -1,15 +1,19 @@
-﻿using NoMoreTears.Modules.Identity.Contracts.Events;
+﻿using NoMoreTears.Modules.Dispatch.Contracts.Events;
+using NoMoreTears.Modules.Identity.Contracts.Events;
 using NoMoreTears.Modules.Masters.Contracts.Events;
 using NoMoreTears.Modules.Notification.Applications.Services.Abstractions;
 using NoMoreTears.Modules.Notification.Applications.Services.Messaging;
 using NoMoreTears.Modules.Notification.Contracts.Events;
+using NoMoreTears.Modules.Notification.HostSide.SignalR.Consumers.Dispatch;
 using NoMoreTears.Modules.Notification.HostSide.SignalR.Consumers.Identity;
 using NoMoreTears.Modules.Notification.HostSide.SignalR.Consumers.Masters;
 using NoMoreTears.Modules.Notification.HostSide.SignalR.Consumers.Notifications;
 using NoMoreTears.Modules.Notification.HostSide.SignalR.Consumers.Requests;
+using NoMoreTears.Modules.Notification.HostSide.SignalR.Consumers.Trust;
 using NoMoreTears.Modules.Notification.HostSide.SignalR.Realtime;
 using NoMoreTears.Modules.Notification.Providers;
 using NoMoreTears.Modules.Requests.Contracts.Events;
+using NoMoreTears.Modules.Trust.Contracts.Events;
 using NoMoreTears.Shared.Common.Authorization;
 using NoMoreTears.Shared.Common.Authorization.Registration;
 using NoMoreTears.Shared.HostSide.SignalR.Registration;
@@ -102,6 +106,13 @@ public static class HostRegistrar
             .AddConsumer<RequestCancelledEvent, RequestCancelledEventConsumer>()
             .AddConsumer<RequestExpiredEvent, RequestExpiredEventConsumer>()
             .AddConsumer<RequestMediaUploadCompletedEvent, RequestMediaUploadCompletedEventConsumer>()
-            .AddConsumer<RequestMediaUploadFailedEvent, RequestMediaUploadFailedEventConsumer>();
+            .AddConsumer<RequestMediaUploadFailedEvent, RequestMediaUploadFailedEventConsumer>()
+            // Dispatch: requests offered to the masters of a wave.
+            .AddConsumer<RequestOfferedEvent, RequestOfferedEventConsumer>()
+            // Trust: incidents, sanctions and temporary measures of clients and masters.
+            .AddConsumer<IncidentOpenedEvent, IncidentOpenedEventConsumer>()
+            .AddConsumer<IncidentDecidedEvent, IncidentDecidedEventConsumer>()
+            .AddConsumer<SanctionImposedEvent, SanctionImposedEventConsumer>()
+            .AddConsumer<TemporaryMeasureAppliedEvent, TemporaryMeasureAppliedEventConsumer>();
     }
 }

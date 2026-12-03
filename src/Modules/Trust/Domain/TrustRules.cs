@@ -73,6 +73,11 @@ public static class TrustRules
     public static readonly TimeSpan ReviewWindow = TimeSpan.FromDays(14);
 
     /// <summary>
+    ///     Period of the reliability indicators and of the platform average rating C.
+    /// </summary>
+    public static readonly TimeSpan ReliabilityPeriod = TimeSpan.FromDays(90);
+
+    /// <summary>
     ///     Period after completion or failure during which a participant can complain.
     /// </summary>
     public static readonly TimeSpan ComplaintWindow = TimeSpan.FromDays(14);
