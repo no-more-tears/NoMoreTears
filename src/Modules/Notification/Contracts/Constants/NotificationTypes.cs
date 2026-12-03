@@ -53,4 +53,14 @@ public static class NotificationTypes
     public const string RequestMediaCompleted = "requests.media.completed";
 
     public const string RequestMediaFailed = "requests.media.failed";
+
+    public const string RequestOffered = "dispatch.feed.offered";
+
+    public const string TrustIncidentOpened = "trust.incident.opened";
+
+    public const string TrustIncidentDecided = "trust.incident.decided";
+
+    public const string TrustSanctionImposed = "trust.sanction.imposed";
+
+    public const string TrustMeasureApplied = "trust.measure.applied";
 }

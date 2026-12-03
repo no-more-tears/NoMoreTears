@@ -45,6 +45,14 @@ public sealed class DispatchPolicy : AuditableEntity<Guid>
     /// </summary>
     public DateTimeOffset EffectiveFrom { get; }
 
+    private DispatchPolicy()
+    {
+        Weights = null!;
+        Waves = [];
+        NewcomerQuota = null!;
+        Limits = null!;
+    }
+
     private DispatchPolicy(
         Guid id,
         ScoringWeights weights,
@@ -83,6 +91,12 @@ public sealed class DispatchPolicy : AuditableEntity<Guid>
         ArgumentNullException.ThrowIfNull(newcomerQuota);
         ArgumentNullException.ThrowIfNull(limits);
 
+        // Versions form the audit trail, so a new version cannot change what was already in effect.
+        if (effectiveFrom < createdAt)
+        {
+            throw new InvalidPolicyException("A policy version cannot take effect in the past.");
+        }
+
         if (!double.IsFinite(republicationBonus) || republicationBonus < 0 || republicationBonus > 1)
         {
             throw new InvalidPolicyException("Republication bonus must be from 0 to 1.");
@@ -108,6 +122,22 @@ public sealed class DispatchPolicy : AuditableEntity<Guid>
         policy.MarkAsCreated(createdAt);
 
         return policy;
+    }
+
+    /// <summary>
+    ///     Creates the version with the default parameters of section 4.4 of the architecture.
+    /// </summary>
+    public static DispatchPolicy CreateDefault(DateTimeOffset createdAt)
+    {
+        return Create(
+            ScoringWeights.Default,
+            DispatchRules.DefaultRepublicationBonus,
+            DispatchRules.DefaultRestrictionPenalty,
+            [.. WaveSettings.DefaultPlan],
+            NewcomerQuota.Default,
+            MasterLimits.Default,
+            createdAt,
+            createdAt);
     }
 
     /// <summary>

@@ -20,12 +20,18 @@ public sealed record Appeal
     /// </summary>
     public DateTimeOffset SubmittedAt { get; }
 
+    private Appeal()
+    {
+        Appellant = null!;
+        Statement = null!;
+    }
+
     private Appeal(
         Party appellant,
         Statement statement,
         DateTimeOffset submittedAt)
     {
-        Appellant = appellant;
+        Appellant = appellant with { };
         Statement = statement;
         SubmittedAt = submittedAt;
     }

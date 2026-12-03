@@ -25,6 +25,11 @@ public sealed record Score
     /// </summary>
     public double Total { get; }
 
+    private Score()
+    {
+        Factors = null!;
+    }
+
     private Score(
         ScoreFactors factors,
         bool isPenalized,

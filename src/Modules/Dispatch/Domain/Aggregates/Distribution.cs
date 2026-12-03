@@ -7,7 +7,8 @@ using NoMoreTears.Shared.Domain;
 namespace NoMoreTears.Modules.Dispatch.Domain.Aggregates;
 
 /// <summary>
-///     Distribution of one publication of a request.
+///     Distribution of one publication of a request. A new distribution is planned when the request is
+///     published, republished after a failure or extended after it expired.
 /// </summary>
 public sealed class Distribution : AuditableEntity<Guid>
 {
@@ -25,6 +26,11 @@ public sealed class Distribution : AuditableEntity<Guid>
     ///     Category of the request.
     /// </summary>
     public Guid CategoryId { get; }
+
+    /// <summary>
+    ///     Geocoded address of the request.
+    /// </summary>
+    public Coordinates Location { get; }
 
     /// <summary>
     ///     Version of the dispatch policy the distribution was planned with.
@@ -52,6 +58,11 @@ public sealed class Distribution : AuditableEntity<Guid>
     public DateTimeOffset WaveOpenedAt { get; private set; }
 
     /// <summary>
+    ///     Moment the next wave opens; <c>null</c> when the current wave is final or the distribution is closed.
+    /// </summary>
+    public DateTimeOffset? NextWaveAt { get; private set; }
+
+    /// <summary>
     ///     Master who accepted the request.
     /// </summary>
     public Guid? AcceptedMasterId { get; private set; }
@@ -62,9 +73,9 @@ public sealed class Distribution : AuditableEntity<Guid>
     public DateTimeOffset? AcceptedAt { get; private set; }
 
     /// <summary>
-    ///     Arrival interval chosen by the master.
+    ///     Expected arrival chosen by the master.
     /// </summary>
-    public TimeSpan? ArrivalInterval { get; private set; }
+    public DateTimeOffset? ExpectedArrivalAt { get; private set; }
 
     /// <summary>
     ///     Moment the distribution was withdrawn.
@@ -83,11 +94,17 @@ public sealed class Distribution : AuditableEntity<Guid>
     /// </summary>
     public bool IsRepublication => PublicationNumber > 1;
 
+    private Distribution()
+    {
+        Location = null!;
+    }
+
     private Distribution(
         Guid id,
         Guid requestId,
         int publicationNumber,
         Guid categoryId,
+        Coordinates location,
         Guid policyId,
         DateTimeOffset acceptanceDeadline,
         DateTimeOffset openedAt)
@@ -96,6 +113,7 @@ public sealed class Distribution : AuditableEntity<Guid>
         RequestId = requestId;
         PublicationNumber = publicationNumber;
         CategoryId = categoryId;
+        Location = location;
         PolicyId = policyId;
         AcceptanceDeadline = acceptanceDeadline;
         Status = DistributionStatus.Open;
@@ -110,11 +128,13 @@ public sealed class Distribution : AuditableEntity<Guid>
         Guid requestId,
         int publicationNumber,
         Guid categoryId,
+        Coordinates location,
         DateTimeOffset acceptanceDeadline,
         DispatchPolicy policy,
         IReadOnlyCollection<CandidateProfile> profiles,
         DateTimeOffset openedAt)
     {
+        ArgumentNullException.ThrowIfNull(location);
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(profiles);
         EnsureNotEmpty(requestId, nameof(requestId));
@@ -131,13 +151,14 @@ public sealed class Distribution : AuditableEntity<Guid>
             requestId,
             publicationNumber,
             categoryId,
+            location,
             policy.Id,
             acceptanceDeadline,
             openedAt);
 
         distribution.MarkAsCreated(openedAt);
         distribution.Plan(policy, profiles);
-        distribution.OfferCurrentWave(openedAt);
+        distribution.OpenCurrentWave(policy, openedAt);
 
         return distribution;
     }
@@ -166,22 +187,15 @@ public sealed class Distribution : AuditableEntity<Guid>
         }
 
         CurrentWave++;
-        WaveOpenedAt = advancedAt;
-        OfferCurrentWave(advancedAt);
+        OpenCurrentWave(policy, advancedAt);
         MarkAsUpdated(advancedAt);
     }
 
     /// <summary>
-    ///     Returns how long the master took to react since the request appeared in their feed.
+    ///     Returns the masters to whom the request was offered in the current wave.
     /// </summary>
-    public TimeSpan ReactionTimeOf(
-        Guid masterId,
-        DateTimeOffset attemptedAt)
-    {
-        var offeredAt = OfferedCandidate(masterId).OfferedAt!.Value;
-
-        return attemptedAt > offeredAt ? attemptedAt - offeredAt : TimeSpan.Zero;
-    }
+    public IReadOnlyList<Guid> MastersOfCurrentWave() =>
+        [.. _candidates.Where(candidate => candidate.Wave == CurrentWave).Select(candidate => candidate.MasterId)];
 
     /// <summary>
     ///     Returns the score of the request in the master's feed with its explanation.
@@ -189,25 +203,28 @@ public sealed class Distribution : AuditableEntity<Guid>
     public Score ScoreFor(Guid masterId) => OfferedCandidate(masterId).Score;
 
     /// <summary>
-    ///     Returns whether the request is in the master's feed.
+    ///     Returns whether the request is in the master's feed at the given moment.
     /// </summary>
-    public bool IsOfferedTo(Guid masterId)
+    public bool IsOfferedTo(
+        Guid masterId,
+        DateTimeOffset moment)
     {
         return Status is DistributionStatus.Open
+            && moment < AcceptanceDeadline
             && _candidates.Exists(candidate => candidate.MasterId == masterId && candidate.IsOffered);
     }
 
     /// <summary>
-    ///     Accepts the request exclusively for the master.
+    ///     Records that Requests accepted the request for the master, who takes on the request.
+    ///     When the request was in the master's feed, the reaction time is checked for automation (FR-DSP-07).
+    ///     Returns <c>true</c> when automation is suspected for the first time.
     /// </summary>
-    public void Accept(
+    public bool RecordAcceptance(
         Master master,
-        TimeSpan arrivalInterval,
-        DispatchPolicy policy,
+        DateTimeOffset expectedArrivalAt,
         DateTimeOffset acceptedAt)
     {
         ArgumentNullException.ThrowIfNull(master);
-        ArgumentNullException.ThrowIfNull(policy);
 
         if (Status is DistributionStatus.Accepted)
         {
@@ -215,28 +232,20 @@ public sealed class Distribution : AuditableEntity<Guid>
         }
 
         EnsureOpen("accept");
-        EnsurePolicy(policy);
-
-        if (acceptedAt >= AcceptanceDeadline)
-        {
-            throw new AcceptanceDeadlinePassedException();
-        }
-
-        _ = OfferedCandidate(master.Id);
-
-        if (!DispatchRules.AllowedArrivalIntervals.Contains(arrivalInterval))
-        {
-            throw new InvalidArrivalIntervalException(arrivalInterval);
-        }
-
-        master.EnsureCanTakeOn(policy, acceptedAt);
-        master.TakeOn(RequestId, acceptedAt);
 
         Status = DistributionStatus.Accepted;
         AcceptedMasterId = master.Id;
         AcceptedAt = acceptedAt;
-        ArrivalInterval = arrivalInterval;
+        ExpectedArrivalAt = expectedArrivalAt;
+        NextWaveAt = null;
         MarkAsUpdated(acceptedAt);
+
+        master.TakeOn(RequestId, acceptedAt);
+
+        var candidate = _candidates.Find(planned => planned.MasterId == master.Id && planned.IsOffered);
+
+        return candidate is not null
+            && master.RecordReaction(ReactionTime(candidate, acceptedAt), acceptedAt);
     }
 
     /// <summary>
@@ -248,7 +257,17 @@ public sealed class Distribution : AuditableEntity<Guid>
 
         Status = DistributionStatus.Withdrawn;
         WithdrawnAt = withdrawnAt;
+        NextWaveAt = null;
         MarkAsUpdated(withdrawnAt);
+    }
+
+    private static TimeSpan ReactionTime(
+        Candidate candidate,
+        DateTimeOffset acceptedAt)
+    {
+        var offeredAt = candidate.OfferedAt!.Value;
+
+        return acceptedAt > offeredAt ? acceptedAt - offeredAt : TimeSpan.Zero;
     }
 
     private void Plan(
@@ -342,11 +361,18 @@ public sealed class Distribution : AuditableEntity<Guid>
         return values.Count % 2 == 1 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
     }
 
-    private void OfferCurrentWave(DateTimeOffset offeredAt)
+    private void OpenCurrentWave(
+        DispatchPolicy policy,
+        DateTimeOffset openedAt)
     {
+        WaveOpenedAt = openedAt;
+
+        var window = policy.WaveSettingsFor(CurrentWave).Window;
+        NextWaveAt = window is { } duration && openedAt + duration < AcceptanceDeadline ? openedAt + duration : null;
+
         foreach (var candidate in _candidates.Where(candidate => candidate.Wave == CurrentWave))
         {
-            candidate.Offer(offeredAt);
+            candidate.Offer(openedAt);
         }
     }
 
@@ -382,5 +408,6 @@ public sealed class Distribution : AuditableEntity<Guid>
 
     private sealed record PlannedCandidate(
         CandidateProfile Profile,
-        Score Score, bool IsNewcomer);
+        Score Score,
+        bool IsNewcomer);
 }

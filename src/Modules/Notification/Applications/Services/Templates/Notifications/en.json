@@ -107,6 +107,26 @@
     "requests.media.failed": {
       "title": "Photo rejected",
       "body": "The photo \"{{fileName}}\" was not accepted. Reason: {{reason}}."
+    },
+    "dispatch.feed.offered": {
+      "title": "New request in the feed",
+      "body": "A request was offered to you. It can be accepted until {{acceptanceDeadline}}."
+    },
+    "trust.incident.opened": {
+      "title": "Incident opened",
+      "body": "An incident concerning you was opened. You can submit your statement and evidence."
+    },
+    "trust.incident.decided": {
+      "title": "Incident decided",
+      "body": "A decision was made on the incident. It can be appealed until {{appealDeadline}}."
+    },
+    "trust.sanction.imposed": {
+      "title": "Sanction imposed",
+      "body": "A sanction was imposed on your account."
+    },
+    "trust.measure.applied": {
+      "title": "Temporary restriction",
+      "body": "A temporary restriction was applied to your account. You can contest it."
     }
   }
 }

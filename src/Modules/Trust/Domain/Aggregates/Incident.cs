@@ -140,6 +140,12 @@ public sealed class Incident
     /// </summary>
     public bool IsComplaintRejected => Kind is IncidentKind.Complaint && FinalOutcome is DecisionOutcome.ViolationNotConfirmed;
 
+    private Incident()
+    {
+        Subject = null!;
+        Summary = null!;
+    }
+
     private Incident(
         Guid id,
         IncidentKind kind,
@@ -153,8 +159,8 @@ public sealed class Incident
         Id = id;
         Kind = kind;
         RequestId = requestId;
-        Subject = subject;
-        Complainant = complainant;
+        Subject = subject with { };
+        Complainant = complainant is null ? null : complainant with { };
         Priority = priority;
         Summary = summary;
         OpenedAt = openedAt;

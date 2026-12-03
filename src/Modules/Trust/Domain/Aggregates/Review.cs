@@ -55,6 +55,11 @@ public sealed class Review : AuditableEntity<Guid>
     /// </summary>
     public bool CountsTowardReputation => Status is ReviewStatus.Active && Weight > 0 && !IsDeleted;
 
+    private Review()
+    {
+        Rating = null!;
+    }
+
     private Review(
         Guid id,
         Guid requestId,

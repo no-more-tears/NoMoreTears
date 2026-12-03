@@ -1,6 +1,4 @@
-﻿using System.Collections.Frozen;
-
-namespace NoMoreTears.Modules.Dispatch.Domain;
+﻿namespace NoMoreTears.Modules.Dispatch.Domain;
 
 /// <summary>
 ///     Fixed rules of the Dispatch bounded context.
@@ -9,7 +7,7 @@ namespace NoMoreTears.Modules.Dispatch.Domain;
 public static class DispatchRules
 {
     /// <summary>
-    ///     Number of latest acceptance attempts used to detect automation.
+    ///     Number of latest acceptances used to detect automation.
     /// </summary>
     public const int AutomationSampleSize = 5;
 
@@ -29,22 +27,27 @@ public static class DispatchRules
     public const double Tolerance = 1e-9;
 
     /// <summary>
-    ///     Median reaction time below which acceptance attempts are treated as automated.
+    ///     Minimum number of distinct vertices of a polygon service area.
+    /// </summary>
+    public const int MinPolygonVertices = 3;
+
+    /// <summary>
+    ///     Median reaction time below which acceptances are treated as automated.
     /// </summary>
     public static readonly TimeSpan AutomationReactionThreshold = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    ///     Window in which acceptance attempts are counted for the rate limit.
+    ///     Period of the completion and no-show rates (Rel(m)).
     /// </summary>
-    public static readonly TimeSpan AcceptanceAttemptWindow = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan ReliabilityPeriod = TimeSpan.FromDays(90);
 
     /// <summary>
-    ///     Arrival intervals a master can choose when accepting a request.
+    ///     Period of accepted requests used for fair load (Fair(m)).
     /// </summary>
-    public static FrozenSet<TimeSpan> AllowedArrivalIntervals { get; } = new[]
-    {
-        TimeSpan.FromHours(2),
-        TimeSpan.FromHours(6),
-        TimeSpan.FromHours(24)
-    }.ToFrozenSet();
+    public static readonly TimeSpan FairnessPeriod = TimeSpan.FromDays(7);
+
+    /// <summary>
+    ///     How often a client should refresh the feed at most (FR-DSP-09).
+    /// </summary>
+    public static readonly TimeSpan FeedRefreshInterval = TimeSpan.FromSeconds(30);
 }

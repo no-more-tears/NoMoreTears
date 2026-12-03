@@ -37,6 +37,11 @@ public sealed class Candidate
     /// </summary>
     public bool IsOffered => OfferedAt is not null;
 
+    private Candidate()
+    {
+        Score = null!;
+    }
+
     private Candidate(
         Guid masterId,
         int wave,

@@ -38,6 +38,13 @@ public sealed class Evidence
     /// </summary>
     public bool HasMedia => Files.Count > 0;
 
+    private Evidence()
+    {
+        SubmittedBy = null!;
+        Statement = null!;
+        Files = [];
+    }
+
     private Evidence(
         Guid id,
         Party submittedBy,
@@ -46,7 +53,7 @@ public sealed class Evidence
         DateTimeOffset submittedAt)
     {
         Id = id;
-        SubmittedBy = submittedBy;
+        SubmittedBy = submittedBy with { };
         Statement = statement;
         Files = files;
         SubmittedAt = submittedAt;

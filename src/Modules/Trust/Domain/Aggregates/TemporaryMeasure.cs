@@ -97,6 +97,12 @@ public sealed class TemporaryMeasure
     /// </summary>
     public IReadOnlyCollection<AuditEntry> AuditTrail => _auditTrail.AsReadOnly();
 
+    private TemporaryMeasure()
+    {
+        Subject = null!;
+        Explanation = null!;
+    }
+
     private TemporaryMeasure(
         Guid id,
         AutomaticRule rule,
@@ -109,7 +115,7 @@ public sealed class TemporaryMeasure
     {
         Id = id;
         Rule = rule;
-        Subject = subject;
+        Subject = subject with { };
         RequestId = requestId;
         IncidentId = incidentId;
         Explanation = explanation;
@@ -236,7 +242,7 @@ public sealed class TemporaryMeasure
         ArgumentNullException.ThrowIfNull(justification);
 
         Status = MeasureStatus.Confirmed;
-        Reviewer = reviewer;
+        Reviewer = reviewer with { };
         ReviewJustification = justification;
         Record(AuditAction.MeasureConfirmed, reviewer, justification.Value, confirmedAt);
     }
@@ -254,7 +260,7 @@ public sealed class TemporaryMeasure
         ArgumentNullException.ThrowIfNull(justification);
 
         Status = MeasureStatus.Lifted;
-        Reviewer = reviewer;
+        Reviewer = reviewer with { };
         ReviewJustification = justification;
         EndedAt = liftedAt;
         Record(AuditAction.MeasureLifted, reviewer, justification.Value, liftedAt);
