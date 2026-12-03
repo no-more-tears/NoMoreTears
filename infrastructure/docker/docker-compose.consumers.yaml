@@ -49,6 +49,64 @@ services:
     networks:
       - internal
 
+  dispatch-consumers:
+    image: nomoretears/dispatch-consumers:${IMAGE_TAG:-local}
+    build:
+      context: ../../src
+      dockerfile: Modules/Dispatch/HostSide/Consumers/Dockerfile
+    restart: on-failure
+    environment:
+      <<: *messaging
+      DOTNET_ENVIRONMENT: Docker
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-nomoretears};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-changeme};ApplicationName=NoMoreTears.Dispatch.Consumers"
+    networks:
+      - internal
+
+  # Waves of the master feed; the jobs take an advisory lock, so several instances are safe.
+  dispatch-background-jobs:
+    image: nomoretears/dispatch-background-jobs:${IMAGE_TAG:-local}
+    build:
+      context: ../../src
+      dockerfile: Modules/Dispatch/HostSide/BackgroundJobs/Dockerfile
+    restart: on-failure
+    environment:
+      <<: *messaging
+      DOTNET_ENVIRONMENT: Docker
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-nomoretears};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-changeme};ApplicationName=NoMoreTears.Dispatch.BackgroundJobs"
+    networks:
+      - internal
+
+  trust-consumers:
+    image: nomoretears/trust-consumers:${IMAGE_TAG:-local}
+    build:
+      context: ../../src
+      dockerfile: Modules/Trust/HostSide/Consumers/Dockerfile
+    restart: on-failure
+    environment:
+      <<: *messaging
+      DOTNET_ENVIRONMENT: Docker
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-nomoretears};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-changeme};ApplicationName=NoMoreTears.Trust.Consumers"
+      FileStorageSettings__AccessKey: ${MINIO_ROOT_USER:-minioadmin}
+      FileStorageSettings__SecretKey: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    networks:
+      - internal
+
+  # Incident closing, measure review and reputation recalculation; the jobs take an advisory lock, so several instances are safe.
+  trust-background-jobs:
+    image: nomoretears/trust-background-jobs:${IMAGE_TAG:-local}
+    build:
+      context: ../../src
+      dockerfile: Modules/Trust/HostSide/BackgroundJobs/Dockerfile
+    restart: on-failure
+    environment:
+      <<: *messaging
+      DOTNET_ENVIRONMENT: Docker
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-nomoretears};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-changeme};ApplicationName=NoMoreTears.Trust.BackgroundJobs"
+      FileStorageSettings__AccessKey: ${MINIO_ROOT_USER:-minioadmin}
+      FileStorageSettings__SecretKey: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    networks:
+      - internal
+
   notification-signalr:
     container_name: nomoretears-notification-signalr
     image: nomoretears/notification-signalr:${IMAGE_TAG:-local}

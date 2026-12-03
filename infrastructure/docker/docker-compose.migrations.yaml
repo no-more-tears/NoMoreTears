@@ -43,6 +43,32 @@ services:
     networks:
       - internal
 
+  dispatch-migrations:
+    container_name: nomoretears-dispatch-migrations
+    image: nomoretears/dispatch-migrations:${IMAGE_TAG:-local}
+    build:
+      context: ../../src
+      dockerfile: Modules/Dispatch/HostSide/Migrations/Dockerfile
+    restart: "no"
+    environment:
+      DOTNET_ENVIRONMENT: Docker
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-nomoretears};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-changeme};ApplicationName=NoMoreTears.Migrations"
+    networks:
+      - internal
+
+  trust-migrations:
+    container_name: nomoretears-trust-migrations
+    image: nomoretears/trust-migrations:${IMAGE_TAG:-local}
+    build:
+      context: ../../src
+      dockerfile: Modules/Trust/HostSide/Migrations/Dockerfile
+    restart: "no"
+    environment:
+      DOTNET_ENVIRONMENT: Docker
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-nomoretears};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-changeme};ApplicationName=NoMoreTears.Migrations"
+    networks:
+      - internal
+
   notification-migrations:
     container_name: nomoretears-notification-migrations
     image: nomoretears/notification-migrations:${IMAGE_TAG:-local}

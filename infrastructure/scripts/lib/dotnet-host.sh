@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the .NET host projects (WebApi, Masters and Requests consumers, Requests background jobs, Notification SignalR, migrations). Source it, do not execute it.
+# Runs the .NET host projects (WebApi, consumers and background jobs of Masters, Requests, Dispatch and Trust, Notification SignalR, migrations). Source it, do not execute it.
 # Expected location: infrastructure/scripts/lib/dotnet-host.sh
 #
 # Development: 'dotnet run' from the source tree, local credentials come from infrastructure/docker/.env.
@@ -13,6 +13,10 @@ WEBAPI_PROJECT="HostSide/WebApi/NoMoreTears.HostSide.WebApi.csproj"
 MASTERS_CONSUMERS_PROJECT="Modules/Masters/HostSide/Consumers/NoMoreTears.Modules.Masters.HostSide.Consumers.csproj"
 REQUESTS_CONSUMERS_PROJECT="Modules/Requests/HostSide/Consumers/NoMoreTears.Modules.Requests.HostSide.Consumers.csproj"
 REQUESTS_BACKGROUND_JOBS_PROJECT="Modules/Requests/HostSide/BackgroundJobs/NoMoreTears.Modules.Requests.HostSide.BackgroundJobs.csproj"
+DISPATCH_CONSUMERS_PROJECT="Modules/Dispatch/HostSide/Consumers/NoMoreTears.Modules.Dispatch.HostSide.Consumers.csproj"
+DISPATCH_BACKGROUND_JOBS_PROJECT="Modules/Dispatch/HostSide/BackgroundJobs/NoMoreTears.Modules.Dispatch.HostSide.BackgroundJobs.csproj"
+TRUST_CONSUMERS_PROJECT="Modules/Trust/HostSide/Consumers/NoMoreTears.Modules.Trust.HostSide.Consumers.csproj"
+TRUST_BACKGROUND_JOBS_PROJECT="Modules/Trust/HostSide/BackgroundJobs/NoMoreTears.Modules.Trust.HostSide.BackgroundJobs.csproj"
 NOTIFICATION_SIGNALR_PROJECT="Modules/Notification/HostSide/SignalR/NoMoreTears.Modules.Notification.HostSide.SignalR.csproj"
 
 # Applied in this order; every module owns its schema.
@@ -20,6 +24,8 @@ MIGRATIONS_PROJECTS=(
     "Modules/Identity/HostSide/Migrations/NoMoreTears.Modules.Identity.HostSide.Migrations.csproj"
     "Modules/Masters/HostSide/Migrations/NoMoreTears.Modules.Masters.HostSide.Migrations.csproj"
     "Modules/Requests/HostSide/Migrations/NoMoreTears.Modules.Requests.HostSide.Migrations.csproj"
+    "Modules/Dispatch/HostSide/Migrations/NoMoreTears.Modules.Dispatch.HostSide.Migrations.csproj"
+    "Modules/Trust/HostSide/Migrations/NoMoreTears.Modules.Trust.HostSide.Migrations.csproj"
     "Modules/Notification/HostSide/Migrations/NoMoreTears.Modules.Notification.HostSide.Migrations.csproj"
 )
 
@@ -82,6 +88,29 @@ export_development_requests_consumers_settings() {
 export_development_requests_background_jobs_settings() {
     export ConnectionStrings__Postgres="${ConnectionStrings__Postgres:-$(development_postgres_connection_string NoMoreTears.Requests.BackgroundJobs)}"
     export_development_messaging_settings
+}
+
+export_development_dispatch_consumers_settings() {
+    export ConnectionStrings__Postgres="${ConnectionStrings__Postgres:-$(development_postgres_connection_string NoMoreTears.Dispatch.Consumers)}"
+    export_development_messaging_settings
+}
+
+export_development_dispatch_background_jobs_settings() {
+    export ConnectionStrings__Postgres="${ConnectionStrings__Postgres:-$(development_postgres_connection_string NoMoreTears.Dispatch.BackgroundJobs)}"
+    export_development_messaging_settings
+}
+
+# Both Trust hosts register the evidence file storage.
+export_development_trust_consumers_settings() {
+    export ConnectionStrings__Postgres="${ConnectionStrings__Postgres:-$(development_postgres_connection_string NoMoreTears.Trust.Consumers)}"
+    export_development_messaging_settings
+    export_development_storage_settings
+}
+
+export_development_trust_background_jobs_settings() {
+    export ConnectionStrings__Postgres="${ConnectionStrings__Postgres:-$(development_postgres_connection_string NoMoreTears.Trust.BackgroundJobs)}"
+    export_development_messaging_settings
+    export_development_storage_settings
 }
 
 export_development_notification_signalr_settings() {
