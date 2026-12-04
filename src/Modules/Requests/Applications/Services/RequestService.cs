@@ -381,6 +381,9 @@ public sealed class RequestService(
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        // Concurrent publications of the same client would otherwise all see the same count and exceed the limit.
+        await requests.LockClientPublicationAsync(clientId, cancellationToken);
+
         var clientRestrictions = await restrictions
             .AsQueryable()
             .AsNoTracking()

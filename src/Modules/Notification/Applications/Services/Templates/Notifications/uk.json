@@ -9,7 +9,18 @@
     "IdentityDocument": "документ, що посвідчує особу",
     "QualificationDocument": "документ про кваліфікацію",
     "NoShow": "майстер не прибув",
-    "MasterRefusal": "майстер відмовився від виконання"
+    "MasterRefusal": "майстер відмовився від виконання",
+    "Published": "опублікована",
+    "Expired": "прострочена",
+    "InProgress": "у виконанні",
+    "AwaitingConfirmation": "очікує підтвердження",
+    "Completed": "завершена",
+    "Failed": "зірвана",
+    "Cancelled": "скасована",
+    "DecisionUpheld": "рішення залишено без змін",
+    "DecisionOverturned": "рішення скасовано",
+    "ViolationConfirmed": "порушення підтверджено",
+    "ViolationNotConfirmed": "порушення не підтверджено"
   },
   "texts": {
     "masters.verification.submitted": {
@@ -108,6 +119,14 @@
       "title": "Фото не прийнято",
       "body": "Фото «{{fileName}}» не прийнято. Причина: {{reason}}."
     },
+    "requests.request.disputed": {
+      "title": "Заявку оскаржено",
+      "body": "Скаргу щодо заявки прийнято до розгляду. Заявку призупинено до закриття інциденту."
+    },
+    "requests.request.dispute-settled": {
+      "title": "Спір закрито",
+      "body": "Інцидент закрито, заявка повернулася до статусу «{{status:t}}»."
+    },
     "dispatch.feed.offered": {
       "title": "Нова заявка у стрічці",
       "body": "Вам запропоновано заявку. Прийняти її можна до {{acceptanceDeadline}}."
@@ -119,6 +138,10 @@
     "trust.incident.decided": {
       "title": "Ухвалено рішення щодо інциденту",
       "body": "Щодо інциденту ухвалено рішення. Оскаржити його можна до {{appealDeadline}}."
+    },
+    "trust.incident.appeal-decided": {
+      "title": "Апеляцію розглянуто",
+      "body": "Апеляцію на рішення щодо інциденту розглянуто: {{outcome:t}}. Остаточний результат: {{finalOutcome:t}}."
     },
     "trust.sanction.imposed": {
       "title": "Застосовано санкцію",

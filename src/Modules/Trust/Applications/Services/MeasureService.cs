@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using NoMoreTears.Modules.Trust.Applications.Services.Abstractions;
 using NoMoreTears.Modules.Trust.Applications.Services.Extensions;
 using NoMoreTears.Modules.Trust.Applications.Services.Mappings;
+using NoMoreTears.Modules.Trust.Applications.Services.Results;
 using NoMoreTears.Modules.Trust.Contracts.Responses;
 using NoMoreTears.Modules.Trust.Domain.Aggregates;
 using NoMoreTears.Modules.Trust.Domain.Enums;
@@ -153,7 +154,7 @@ public sealed class MeasureService(
     }
 
     /// <inheritdoc />
-    public async Task<int> ProcessDueAsync(
+    public async Task<MeasureProcessingResult> ProcessDueAsync(
         int batchSize,
         CancellationToken cancellationToken)
     {
@@ -172,11 +173,14 @@ public sealed class MeasureService(
             .Take(batchSize)
             .ToListAsync(cancellationToken);
 
+        var expired = new List<TemporaryMeasure>();
+
         foreach (var measure in due)
         {
             if (measure.ExpiresAt is { } expiresAt && expiresAt <= now)
             {
                 measure.Expire(now);
+                expired.Add(measure);
             }
             else
             {
@@ -191,7 +195,7 @@ public sealed class MeasureService(
             await measures.UpdateManyAsync([.. due], cancellationToken);
         }
 
-        return due.Count;
+        return new MeasureProcessingResult(due.Count, [.. expired.Select(measure => measure.ToResponse(now))]);
     }
 
     private static Actor ReviewerOf(Guid reviewerId, bool asAdministrator) =>

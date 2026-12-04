@@ -92,38 +92,50 @@ internal static class RepositoryExtensions
     }
 
     /// <summary>
-    ///     Loads, for reading, the masters who may receive the category; the zone, the schedule and the load are
-    ///     checked by the domain.
+    ///     Loads, for reading, the masters with the category and a zone and a schedule; whether the zone covers
+    ///     the address is checked by the domain. Availability, schedule and load are checked when the request
+    ///     is announced or shown, not here.
     /// </summary>
     public static Task<List<Master>> GetPossibleCandidatesAsync(
         this IRepository<Master, Guid> masters,
         Guid categoryId,
         CancellationToken cancellationToken)
     {
+        // "All of [category] in CategoryIds" is translated by Npgsql to "@categories <@ CategoryIds",
+        // which the GIN index IX_Masters_CategoryIds serves (a plain Contains becomes "= ANY", which it cannot).
+        Guid[] categories = [categoryId];
+
         return masters
             .AsQueryable()
             .AsNoTracking()
-            .Where(master => master.IsAvailable
-                && EF.Property<List<Guid>>(master, CategoryIdsProperty).Contains(categoryId))
+            .Where(master => categories.All(category => EF.Property<List<Guid>>(master, CategoryIdsProperty).Contains(category))
+                && master.ServiceArea != null
+                && master.WorkSchedule != null)
             .ToListAsync(cancellationToken);
     }
 
     /// <summary>
     ///     Returns whether a master took on the request at or after the given moment, so the publication
-    ///     is already accepted (events of Requests may arrive out of order).
+    ///     is already accepted (events of Requests may arrive out of order). Both lookups use the indexes on
+    ///     <c>RequestId</c> of the assignment tables.
     /// </summary>
-    public static Task<bool> IsAcceptedSinceAsync(
+    public static async Task<bool> IsAcceptedSinceAsync(
         this IRepository<Master, Guid> masters,
         Guid requestId,
         DateTimeOffset since,
         CancellationToken cancellationToken)
     {
-        return masters
+        var isActive = await masters
             .AsQueryable()
-            .AnyAsync(
-                master => master.ActiveAssignments.Any(assignment => assignment.RequestId == requestId && assignment.AcceptedAt >= since)
-                    || master.FinishedAssignments.Any(assignment => assignment.RequestId == requestId && assignment.AcceptedAt >= since),
-                cancellationToken);
+            .AsNoTracking()
+            .SelectMany(master => master.ActiveAssignments)
+            .AnyAsync(assignment => assignment.RequestId == requestId && assignment.AcceptedAt >= since, cancellationToken);
+
+        return isActive || await masters
+            .AsQueryable()
+            .AsNoTracking()
+            .SelectMany(master => master.FinishedAssignments)
+            .AnyAsync(assignment => assignment.RequestId == requestId && assignment.AcceptedAt >= since, cancellationToken);
     }
 
     /// <summary>

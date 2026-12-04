@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Configuration;
+﻿using MassTransit;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NoMoreTears.Modules.Masters.Contracts.Events;
 using NoMoreTears.Modules.Masters.HostSide.Consumers.Consumers.Files;
@@ -34,7 +35,9 @@ public static class HostRegistrar
                 .AddConsumer<SanctionImposedEvent, SanctionImposedEventConsumer>()
                 .AddConsumer<SanctionLiftedEvent, SanctionLiftedEventConsumer>()
                 .AddConsumer<TemporaryMeasureAppliedEvent, TemporaryMeasureAppliedEventConsumer>()
-                .AddConsumer<TemporaryMeasureLiftedEvent, TemporaryMeasureLiftedEventConsumer>())
+                .AddConsumer<TemporaryMeasureLiftedEvent, TemporaryMeasureLiftedEventConsumer>()
+                // Fault<T> is not an event of the module, so the fault consumer is registered directly on the bus.
+                .ConfigureBus(bus => bus.AddConsumer<MasterFileStagedEventFaultConsumer, MasterFileStagedEventFaultConsumerDefinition>()))
             .AddRabbitMq(configuration);
 
         return services;

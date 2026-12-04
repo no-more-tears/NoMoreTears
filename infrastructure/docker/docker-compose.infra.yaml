@@ -87,7 +87,6 @@ services:
     networks:
       - internal
 
-
   minio:
     container_name: nomoretears-minio
     image: rustfs/rustfs:latest

@@ -71,6 +71,39 @@ internal static class TrustEvents
             cancellationToken);
     }
 
+    public static Task PublishAppealDecidedAsync(
+        this IEventPublisher<ITrustOutbox> eventPublisher,
+        IncidentResponse incident,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(eventPublisher);
+        ArgumentNullException.ThrowIfNull(incident);
+
+        var appeal = incident.Appeal
+            ?? throw new InvalidOperationException($"Incident {incident.Id} has no appeal.");
+        var decision = incident.AppealDecision
+            ?? throw new InvalidOperationException($"The appeal of incident {incident.Id} is not decided.");
+        var finalOutcome = incident.FinalOutcome
+            ?? throw new InvalidOperationException($"Incident {incident.Id} has no decision.");
+
+        return eventPublisher.PublishAsync(
+            new IncidentAppealDecidedEvent(
+                incident.Id,
+                incident.Kind,
+                incident.RequestId,
+                incident.Subject.UserId,
+                incident.Subject.Role,
+                incident.Complainant?.UserId,
+                incident.Complainant?.Role,
+                appeal.Appellant.UserId,
+                appeal.Appellant.Role,
+                decision.Outcome,
+                finalOutcome,
+                decision.DecidedAt,
+                decision.DecidedAt),
+            cancellationToken);
+    }
+
     public static async Task PublishClosedAsync(
         this IEventPublisher<ITrustOutbox> eventPublisher,
         IncidentResult result,

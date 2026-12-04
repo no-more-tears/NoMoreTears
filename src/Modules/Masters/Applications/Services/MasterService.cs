@@ -98,7 +98,7 @@ public sealed class MasterService(
 
         if (!string.IsNullOrWhiteSpace(verification))
         {
-            if (!Enum.TryParse<VerificationStatus>(verification, ignoreCase: true, out var status))
+            if (!EnumNames.TryParse<VerificationStatus>(verification, out var status))
             {
                 throw new BadRequestException($"Verification status '{verification}' is unknown.");
             }
@@ -108,9 +108,11 @@ public sealed class MasterService(
 
         var totalCount = await query.LongCountAsync(cancellationToken);
 
-        // Reviewers work the queue from the oldest submission.
+        // Reviewers work the queue from the oldest submission; profiles never submitted follow by creation.
+        // The order matches the index (Verification, SubmittedAt, CreatedAt, Id); nulls sort last.
         var items = await query
-            .OrderBy(master => master.SubmittedAt ?? master.CreatedAt)
+            .OrderBy(master => master.SubmittedAt)
+            .ThenBy(master => master.CreatedAt)
             .ThenBy(master => master.Id)
             .Skip(PagedResponse<MasterSummaryResponse>.Offset(pageNumber, pageSize))
             .Take(pageSize)
@@ -121,7 +123,7 @@ public sealed class MasterService(
                 master.Verification.ToString(),
                 master.ServiceAreaStatus.ToString(),
                 master.SubmittedAt,
-                master.VerificationHold != null,
+                master.VerificationHolds.Any(),
                 master.CreatedAt))
             .ToListAsync(cancellationToken);
 

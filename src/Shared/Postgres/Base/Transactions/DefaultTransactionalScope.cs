@@ -49,4 +49,8 @@ internal sealed class DefaultTransactionalScope : ITransactionalScope
     /// <inheritdoc />
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken) =>
         _dbContext.SaveChangesAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public void ClearTrackedChanges() =>
+        _dbContext.ChangeTracker.Clear();
 }

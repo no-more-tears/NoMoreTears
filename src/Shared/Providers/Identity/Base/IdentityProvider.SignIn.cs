@@ -148,7 +148,7 @@ internal sealed partial class IdentityProvider
         }
 
         session.LastActivityAt = now;
-        session.IpAddress = request.Client.IpAddress ?? session.IpAddress;
+        session.IpAddress = FitIpAddress(request.Client.IpAddress) ?? session.IpAddress;
 
         db.RefreshTokens.Add(next);
         await db.SaveChangesAsync(cancellationToken);

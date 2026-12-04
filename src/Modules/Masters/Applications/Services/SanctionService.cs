@@ -13,6 +13,8 @@ namespace NoMoreTears.Modules.Masters.Applications.Services;
 
 /// <summary>
 ///     Applies sanctions and temporary measures of Trust to master profiles.
+///     The moments of Trust are kept on the sanctions and holds; the profile is stamped with the moment
+///     of processing, so that its change time never moves backwards when a message arrives late.
 /// </summary>
 public sealed class SanctionService(
     IRepository<Master, Guid> masters,
@@ -28,7 +30,7 @@ public sealed class SanctionService(
         DateTimeOffset? expiresAt,
         CancellationToken cancellationToken)
     {
-        if (!Enum.TryParse<SanctionKind>(kind, ignoreCase: true, out var sanctionKind))
+        if (!EnumNames.TryParse<SanctionKind>(kind, out var sanctionKind))
         {
             logger.LogWarning("Sanction {SanctionId} of kind {Kind} does not apply to masters and is skipped", sanctionId, kind);
             return null;
@@ -41,21 +43,22 @@ public sealed class SanctionService(
             return null;
         }
 
+        var now = timeProvider.GetUtcNow();
         var verificationChanged = false;
 
         switch (sanctionKind)
         {
             case SanctionKind.Warning:
-                master.Warn(sanctionId, imposedAt);
+                master.Warn(sanctionId, imposedAt, now);
                 break;
             case SanctionKind.Restriction:
-                master.Restrict(sanctionId, imposedAt, expiresAt ?? imposedAt.AddDays(MasterRules.DefaultRestrictionDurationInDays));
+                master.Restrict(sanctionId, imposedAt, expiresAt ?? imposedAt.AddDays(MasterRules.DefaultRestrictionDurationInDays), now);
                 break;
             case SanctionKind.Suspension:
-                master.Suspend(sanctionId, imposedAt, expiresAt);
+                master.Suspend(sanctionId, imposedAt, expiresAt, now);
                 break;
             case SanctionKind.Deverification when master.Verification is VerificationStatus.Verified:
-                master.RevokeVerification(sanctionId, imposedAt);
+                master.RevokeVerification(sanctionId, imposedAt, now);
                 verificationChanged = true;
                 break;
             default:
@@ -68,7 +71,7 @@ public sealed class SanctionService(
         await masters.UpdateAsync(master, cancellationToken);
 
         logger.LogInformation("Sanction {SanctionId} ({Kind}) applied to master {MasterId}", sanctionId, sanctionKind, masterId);
-        return ToOutcome(master, sanctionId, verificationChanged);
+        return ToOutcome(master, sanctionId, verificationChanged, now);
     }
 
     /// <inheritdoc />
@@ -86,13 +89,14 @@ public sealed class SanctionService(
             return null;
         }
 
+        var now = timeProvider.GetUtcNow();
         var wasRevoked = master.Verification is VerificationStatus.Revoked;
 
-        master.LiftSanction(sanctionId, liftedAt);
+        master.LiftSanction(sanctionId, liftedAt, now);
         await masters.UpdateAsync(master, cancellationToken);
 
         logger.LogInformation("Sanction {SanctionId} of master {MasterId} lifted", sanctionId, masterId);
-        return ToOutcome(master, sanctionId, wasRevoked && master.Verification is VerificationStatus.Verified);
+        return ToOutcome(master, sanctionId, wasRevoked && master.Verification is VerificationStatus.Verified, now);
     }
 
     /// <inheritdoc />
@@ -114,27 +118,32 @@ public sealed class SanctionService(
         }
 
         var suspended = suspendsFeed && !master.HasSanction(measureId);
-        var held = holdsVerification && master.VerificationHold is null;
+        var held = holdsVerification && !master.HasVerificationHoldOf(measureId);
 
         if (!suspended && !held)
         {
             return null;
         }
 
+        var now = timeProvider.GetUtcNow();
+        var wasOnHold = master.IsOnVerificationHold;
+
         if (suspended)
         {
-            master.Suspend(measureId, appliedAt, expiresAt);
+            master.Suspend(measureId, appliedAt, expiresAt, now);
         }
 
         if (held)
         {
-            master.PlaceVerificationHold(Reason.Of($"Automatic rule '{rule}' requires a human check."), appliedAt);
+            master.HoldVerificationFor(measureId, Reason.Of($"Automatic rule '{rule}' requires a human check."), appliedAt, now);
         }
 
         await masters.UpdateAsync(master, cancellationToken);
 
         logger.LogInformation("Temporary measure {MeasureId} ({Rule}) applied to master {MasterId}", measureId, rule, masterId);
-        return ToMeasureOutcome(master, suspended ? measureId : null, held);
+
+        // The hold is reported only when verification becomes blocked, not for every additional source.
+        return ToMeasureOutcome(master, suspended ? measureId : null, held && !wasOnHold, now);
     }
 
     /// <inheritdoc />
@@ -155,46 +164,54 @@ public sealed class SanctionService(
 
         var suspension = master.Sanctions.FirstOrDefault(applied => applied.Id == measureId);
         var liftSuspension = suspendsFeed && suspension is { LiftedAt: null };
-        var releaseHold = holdsVerification && master.VerificationHold is not null;
+
+        // Only the hold of this measure is released; a manual hold or holds of other measures stay.
+        var releaseHold = master.HasVerificationHoldOf(measureId);
 
         if (!liftSuspension && !releaseHold)
         {
             return null;
         }
 
+        var now = timeProvider.GetUtcNow();
+
         if (liftSuspension)
         {
-            master.LiftSanction(measureId, liftedAt);
+            master.LiftSanction(measureId, liftedAt, now);
         }
 
         if (releaseHold)
         {
-            master.ReleaseVerificationHold(liftedAt);
+            master.ReleaseVerificationHoldOf(measureId, now);
         }
 
         await masters.UpdateAsync(master, cancellationToken);
 
-        logger.LogInformation("Temporary measure {MeasureId} of master {MasterId} lifted", measureId, masterId);
-        return ToMeasureOutcome(master, liftSuspension ? measureId : null, releaseHold);
+        logger.LogInformation(
+            "Temporary measure {MeasureId} of master {MasterId} lifted (verification hold requested: {HoldsVerification})",
+            measureId, masterId, holdsVerification);
+
+        // The release is reported only when no source holds verification any more.
+        return ToMeasureOutcome(master, liftSuspension ? measureId : null, releaseHold && !master.IsOnVerificationHold, now);
     }
 
-    private SanctionOutcome ToOutcome(
+    private static SanctionOutcome ToOutcome(
         Master master,
         Guid sanctionId,
-        bool verificationChanged)
+        bool verificationChanged,
+        DateTimeOffset now)
     {
-        var now = timeProvider.GetUtcNow();
         var sanction = master.Sanctions.First(applied => applied.Id == sanctionId);
 
         return new SanctionOutcome(master.ToResponse(now), sanction.ToResponse(now), verificationChanged);
     }
 
-    private MeasureOutcome ToMeasureOutcome(
+    private static MeasureOutcome ToMeasureOutcome(
         Master master,
         Guid? suspensionId,
-        bool holdChanged)
+        bool holdChanged,
+        DateTimeOffset now)
     {
-        var now = timeProvider.GetUtcNow();
         var suspension = suspensionId is null
             ? null
             : master.Sanctions.First(applied => applied.Id == suspensionId).ToResponse(now);

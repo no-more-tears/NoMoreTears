@@ -11,6 +11,7 @@ public sealed class DecideAppealCommandHandler(
     {
         var result = await incidentService.DecideAppealAsync(request.AdministratorId, request.IncidentId, request.Outcome, request.Justification, cancellationToken);
 
+        await eventPublisher.PublishAppealDecidedAsync(result.Incident, cancellationToken);
         await eventPublisher.PublishClosedAsync(result, cancellationToken);
         await eventPublisher.PublishReputationOfAsync(reputationService, result.ReputationMasterId, cancellationToken);
 

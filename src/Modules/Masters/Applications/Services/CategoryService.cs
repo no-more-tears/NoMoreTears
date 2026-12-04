@@ -123,8 +123,11 @@ public sealed class CategoryService(
         Guid? exceptCategoryId,
         CancellationToken cancellationToken)
     {
+        // Names that differ only in case are duplicates (the unique index is on the normalized name).
+        var normalizedName = name.NormalizedValue;
+
         var isTaken = await categories.ExistsAsync(
-            category => category.Name == name && category.Id != exceptCategoryId,
+            category => category.NormalizedName == normalizedName && category.Id != exceptCategoryId,
             cancellationToken);
 
         if (isTaken)

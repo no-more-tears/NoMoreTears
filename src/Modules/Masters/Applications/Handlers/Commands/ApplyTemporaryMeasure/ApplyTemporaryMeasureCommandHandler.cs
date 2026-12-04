@@ -36,7 +36,7 @@ public sealed class ApplyTemporaryMeasureCommandHandler(
         if (outcome.HoldChanged)
         {
             await eventPublisher.PublishAsync(
-                new MasterVerificationHoldPlacedEvent(master.Id, master.VerificationHold!.Reason, changedAt),
+                new MasterVerificationHoldPlacedEvent(master.Id, master.VerificationHolds.First(hold => hold.MeasureId == request.MeasureId).Reason, changedAt),
                 cancellationToken);
         }
 

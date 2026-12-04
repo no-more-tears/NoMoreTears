@@ -3,17 +3,6 @@
 namespace NoMoreTears.Shared.RabbitMq.Abstractions;
 
 /// <summary>
-///     Publishes integration events directly through the bus of the host.
-/// </summary>
-public interface IEventPublisher
-{
-    Task PublishAsync<TEvent>(
-        TEvent @event,
-        CancellationToken cancellationToken)
-        where TEvent : class, IEvent;
-}
-
-/// <summary>
 ///     Publishes integration events on behalf of a module.
 /// </summary>
 /// <remarks>

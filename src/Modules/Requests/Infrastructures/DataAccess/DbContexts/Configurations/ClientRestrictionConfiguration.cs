@@ -16,6 +16,7 @@ public sealed class ClientRestrictionConfiguration : IEntityTypeConfiguration<Cl
         builder.ToTable("ClientRestrictions");
 
         builder.ConfigureAuditableEntity<ClientRestriction, Guid>();
+        builder.UseOptimisticConcurrency();
 
         builder.Property(restriction => restriction.ClientId).IsRequired();
 

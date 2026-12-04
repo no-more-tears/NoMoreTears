@@ -101,12 +101,20 @@ public sealed class MasterService(
     {
         var parsedOutcome = Enum.Parse<AssignmentOutcome>(outcome, ignoreCase: true);
         var master = await masters.FindTrackedAsync(masterId, cancellationToken);
+        var isNewMaster = master is null;
+        master ??= Master.Create(masterId, finishedAt);
 
-        if (master is null || !master.HasActiveAssignment(requestId))
+        if (master.HasFinishedAssignment(requestId))
         {
-            // Accepted before Dispatch knew the master or the request: there is no slot to free.
-            logger.LogInformation("Request {RequestId} is not active for master {MasterId}, nothing to free", requestId, masterId);
+            logger.LogInformation("Request {RequestId} of master {MasterId} is already finished", requestId, masterId);
             return;
+        }
+
+        if (!master.HasActiveAssignment(requestId))
+        {
+            // The acceptance has not arrived yet (events may arrive out of order) or was never seen by Dispatch:
+            // the end is recorded, so a late acceptance does not occupy a slot.
+            logger.LogInformation("Request {RequestId} of master {MasterId} finished before its acceptance was recorded", requestId, masterId);
         }
 
         switch (parsedOutcome)
@@ -128,7 +136,14 @@ public sealed class MasterService(
                 throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Outcome is unknown.");
         }
 
-        await masters.UpdateAsync(master, cancellationToken);
+        if (isNewMaster)
+        {
+            await masters.CreateAsync(master, cancellationToken);
+        }
+        else
+        {
+            await masters.UpdateAsync(master, cancellationToken);
+        }
 
         logger.LogInformation("Request {RequestId} of master {MasterId} finished as {Outcome}", requestId, masterId, parsedOutcome);
     }

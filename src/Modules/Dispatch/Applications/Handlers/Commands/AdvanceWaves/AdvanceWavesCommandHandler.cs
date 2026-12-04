@@ -10,9 +10,9 @@ public sealed class AdvanceWavesCommandHandler(
     {
         var advanced = await distributionService.AdvanceDueWavesAsync(request.BatchSize, cancellationToken);
 
-        foreach (var distribution in advanced)
+        foreach (var offer in advanced)
         {
-            await eventPublisher.PublishOfferedAsync(distribution, cancellationToken);
+            await eventPublisher.PublishOfferedAsync(offer, cancellationToken);
         }
 
         return advanced.Count;

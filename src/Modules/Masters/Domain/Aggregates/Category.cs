@@ -17,6 +17,11 @@ public sealed class Category : AuditableEntity<Guid>
     public CategoryName Name { get; private set; }
 
     /// <summary>
+    ///     Upper-case form of the name; the catalog has no two names that differ only in case.
+    /// </summary>
+    public string NormalizedName { get; private set; }
+
+    /// <summary>
     ///     Optional description of the category.
     /// </summary>
     public CategoryDescription? Description { get; private set; }
@@ -37,6 +42,7 @@ public sealed class Category : AuditableEntity<Guid>
     private Category()
     {
         Name = null!;
+        NormalizedName = null!;
     }
 
     private Category(
@@ -46,6 +52,7 @@ public sealed class Category : AuditableEntity<Guid>
     {
         Id = id;
         Name = name;
+        NormalizedName = name.NormalizedValue;
         Description = description;
         Status = CategoryStatus.Active;
     }
@@ -76,6 +83,7 @@ public sealed class Category : AuditableEntity<Guid>
         ArgumentNullException.ThrowIfNull(name);
 
         Name = name;
+        NormalizedName = name.NormalizedValue;
         MarkAsUpdated(renamedAt);
     }
 

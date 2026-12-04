@@ -9,7 +9,7 @@ public sealed class SubmitComplaintCommandHandler(
         SubmitComplaintCommand request,
         CancellationToken cancellationToken)
     {
-        var result = await incidentService.SubmitComplaintAsync(request.UserId, request.RequestId, request.Statement, request.FileIds, cancellationToken);
+        var result = await incidentService.SubmitComplaintAsync(request.UserId, request.RequestId, request.SubjectId, request.Statement, request.FileIds, cancellationToken);
 
         await eventPublisher.PublishOpenedAsync(result.Incident, cancellationToken);
         await eventPublisher.PublishReputationOfAsync(reputationService, result.ReputationMasterId, cancellationToken);

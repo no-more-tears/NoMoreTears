@@ -1,4 +1,5 @@
-﻿using NoMoreTears.Modules.Requests.Domain.Exceptions;
+﻿using System.Globalization;
+using NoMoreTears.Modules.Requests.Domain.Exceptions;
 using NoMoreTears.Shared.Domain;
 
 namespace NoMoreTears.Modules.Requests.Domain.Aggregates;
@@ -19,9 +20,15 @@ public sealed class ServiceCategory : AuditableEntity<Guid>
     public bool IsActive { get; private set; }
 
     /// <summary>
-    ///     Moment of the Masters state the snapshot reflects; older states are ignored.
+    ///     Moment of the Masters state of <see cref="IsActive"/> the snapshot reflects; older states are ignored.
     /// </summary>
     public DateTimeOffset SnapshotAt { get; private set; }
+
+    /// <summary>
+    ///     Moment of the Masters state of <see cref="Name"/>; <c>null</c> while the name is not known yet
+    ///     (an archivation or activation arrived before the creation of the category).
+    /// </summary>
+    public DateTimeOffset? NameChangedAt { get; private set; }
 
     private ServiceCategory(
         Guid id,
@@ -47,26 +54,53 @@ public sealed class ServiceCategory : AuditableEntity<Guid>
             throw new InvalidIdentifierException(nameof(categoryId));
         }
 
-        var category = new ServiceCategory(categoryId, Normalize(name), snapshotAt);
+        var category = new ServiceCategory(categoryId, Normalize(name), snapshotAt)
+        {
+            NameChangedAt = snapshotAt
+        };
         category.MarkAsCreated(snapshotAt);
 
         return category;
     }
 
     /// <summary>
-    ///     Applies a new name; returns <c>false</c> when the change is older than the snapshot.
+    ///     Creates the snapshot of a category whose archivation or activation arrived before its creation.
+    ///     The name stays a placeholder until the creation or an update of the category arrives.
+    /// </summary>
+    public static ServiceCategory CreateUnnamed(
+        Guid categoryId,
+        bool isActive,
+        DateTimeOffset snapshotAt)
+    {
+        if (categoryId == Guid.Empty)
+        {
+            throw new InvalidIdentifierException(nameof(categoryId));
+        }
+
+        var category = new ServiceCategory(categoryId, categoryId.ToString("D", CultureInfo.InvariantCulture), snapshotAt)
+        {
+            IsActive = isActive
+        };
+        category.MarkAsCreated(snapshotAt);
+
+        return category;
+    }
+
+    /// <summary>
+    ///     Applies a new name; returns <c>false</c> when the change is older than the known name.
     /// </summary>
     public bool Rename(
         string name,
         DateTimeOffset changedAt)
     {
-        if (changedAt < SnapshotAt)
+        if (changedAt < NameChangedAt)
         {
             return false;
         }
 
         Name = Normalize(name);
-        Touch(changedAt);
+        NameChangedAt = changedAt;
+        MarkAsUpdated(changedAt);
 
         return true;
     }

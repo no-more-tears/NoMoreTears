@@ -15,6 +15,16 @@ internal static class TrustEventFilters
     public static bool IsAboutClient(string subjectRole) =>
         string.Equals(subjectRole, PartyRoles.Client, StringComparison.Ordinal);
 
+    /// <summary>
+    ///     Maps a party role of Trust to the role of a participant of a request; <c>null</c> for unknown roles.
+    /// </summary>
+    public static InitiatorRole? PartyOf(string subjectRole) => subjectRole switch
+    {
+        PartyRoles.Client => InitiatorRole.Client,
+        PartyRoles.Master => InitiatorRole.Master,
+        _ => null
+    };
+
     public static bool IsComplaint(string kind) =>
         string.Equals(kind, IncidentKinds.Complaint, StringComparison.Ordinal);
 

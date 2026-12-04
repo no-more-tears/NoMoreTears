@@ -7,6 +7,6 @@ public sealed class LiftClientRestrictionCommandHandler(
         LiftClientRestrictionCommand request,
         CancellationToken cancellationToken)
     {
-        await restrictionService.LiftAsync(request.RestrictionId, request.LiftedAt, cancellationToken);
+        await restrictionService.LiftAsync(request.RestrictionId, request.ClientId, request.Kind, request.LiftedAt, cancellationToken);
     }
 }

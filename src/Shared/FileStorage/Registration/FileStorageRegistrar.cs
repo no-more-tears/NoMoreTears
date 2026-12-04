@@ -17,7 +17,14 @@ public static class FileStorageRegistrar
             ?? throw new InvalidOperationException(
                 $"Section '{FileStorageOptions.SectionName}' is not configured.");
 
+        if (options.MaxInMemoryDownloadSizeInBytes <= 0 || options.InMemoryReadThresholdInBytes < 0)
+        {
+            throw new InvalidOperationException(
+                $"Section '{FileStorageOptions.SectionName}': MaxInMemoryDownloadSizeInBytes must be positive and InMemoryReadThresholdInBytes must not be negative.");
+        }
+
         services
+            .AddSingleton(options)
             .AddSingleton(_ => new MinioClient()
                 .WithEndpoint(options.Endpoint)
                 .WithCredentials(options.AccessKey, options.SecretKey)

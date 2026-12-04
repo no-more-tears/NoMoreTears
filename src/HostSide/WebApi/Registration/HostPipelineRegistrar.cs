@@ -26,7 +26,9 @@ public static class HostPipelineRegistrar
 
             application
                 //.UseHttpsRedirection()
-                .UseWebModules();
+                .UseWebModules()
+                // After authentication/authorization, before endpoints: limits are checked before the body is bound.
+                .UseTrafficLimits();
 
             // Every API endpoint shares one per-client budget; sensitive endpoints add their own limits on top.
             application

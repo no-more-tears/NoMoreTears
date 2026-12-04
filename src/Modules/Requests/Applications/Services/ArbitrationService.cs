@@ -16,6 +16,7 @@ namespace NoMoreTears.Modules.Requests.Applications.Services;
 /// </summary>
 public sealed class ArbitrationService(
     IRepository<Request, Guid> requests,
+    IRepository<ClosedIncident, Guid> closedIncidents,
     TimeProvider timeProvider,
     ILogger<ArbitrationService> logger) : IArbitrationService
 {
@@ -80,6 +81,8 @@ public sealed class ArbitrationService(
     public async Task<RequestResponse?> DisputeAsync(
         Guid requestId,
         Guid incidentId,
+        Guid subjectId,
+        InitiatorRole subjectRole,
         CancellationToken cancellationToken)
     {
         var request = await requests.FindTrackedAsync(requestId, cancellationToken);
@@ -87,6 +90,38 @@ public sealed class ArbitrationService(
         // Unknown request or redelivered message.
         if (request is null || request.IncidentId == incidentId)
         {
+            return null;
+        }
+
+        // The closing of the incident arrived first (Trust events are consumed from separate queues).
+        if (await closedIncidents.ExistsAsync(incident => incident.Id == incidentId, cancellationToken))
+        {
+            logger.LogInformation(
+                "Incident {IncidentId} about request {RequestId} is already closed, the request is not disputed",
+                incidentId,
+                requestId);
+            return null;
+        }
+
+        if (!request.CanBeDisputed())
+        {
+            logger.LogWarning(
+                "Request {RequestId} in status {Status} cannot be disputed by incident {IncidentId}",
+                requestId,
+                request.Status,
+                incidentId);
+            return null;
+        }
+
+        // For example, the complaint is about the master of an assignment that ended before the request was republished.
+        if (!request.IsParticipant(subjectRole, subjectId))
+        {
+            logger.LogWarning(
+                "Incident {IncidentId} is about {SubjectRole} {SubjectId} who is not a current participant of request {RequestId}, the request is not disputed",
+                incidentId,
+                subjectRole,
+                subjectId,
+                requestId);
             return null;
         }
 
@@ -103,6 +138,14 @@ public sealed class ArbitrationService(
         Guid incidentId,
         CancellationToken cancellationToken)
     {
+        var now = timeProvider.GetUtcNow();
+
+        // Remembered even when the request is not disputed, so that a late opening of the incident is ignored.
+        if (!await closedIncidents.ExistsAsync(incident => incident.Id == incidentId, cancellationToken))
+        {
+            await closedIncidents.CreateAsync(ClosedIncident.Create(incidentId, requestId, now), cancellationToken);
+        }
+
         var request = await requests.FindTrackedAsync(requestId, cancellationToken);
 
         // The incident did not dispute the request or the dispute is already settled.
@@ -111,7 +154,7 @@ public sealed class ArbitrationService(
             return null;
         }
 
-        request.SettleDispute(incidentId, timeProvider.GetUtcNow());
+        request.SettleDispute(incidentId, now);
         await requests.UpdateAsync(request, cancellationToken);
 
         logger.LogInformation("Dispute of request {RequestId} settled by incident {IncidentId}", requestId, incidentId);

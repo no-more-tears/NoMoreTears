@@ -21,7 +21,7 @@ internal sealed partial class IdentityProvider
         var desired = roles.ToHashSet();
         var existing = user.Roles.Select(x => x.Role).ToHashSet();
 
-        user.Roles.RemoveAll(x => !desired.Contains(x.Role));
+        var removed = user.Roles.RemoveAll(x => !desired.Contains(x.Role));
 
         foreach (var role in desired.Except(existing))
         {
@@ -29,6 +29,18 @@ internal sealed partial class IdentityProvider
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        // Roles travel inside access tokens: without a revocation a removed role would stay usable until the
+        // token expires. Added roles need no revocation, they appear with the next refresh.
+        if (removed > 0)
+        {
+            await RevokeSessionsAsync(
+                user.Id,
+                SessionRevocationReason.RolesRevoked,
+                timeProvider.GetUtcNow(),
+                exceptSessionId: null,
+                cancellationToken);
+        }
     }
 
     /// <inheritdoc />

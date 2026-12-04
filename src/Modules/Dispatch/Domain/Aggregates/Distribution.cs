@@ -283,10 +283,11 @@ public sealed class Distribution : AuditableEntity<Guid>
             throw new DuplicateCandidateException(duplicate.Key);
         }
 
-        var eligible = profiles.Where(profile => profile.CanTakeOn).ToList();
-        var cohortMedian = Median(eligible.Select(profile => (double)profile.Performance.AcceptedLastWeek).ToList());
+        // Profiles come from masters who can serve the request; their availability, schedule and load are checked
+        // whenever the request is shown or announced, so the plan covers the whole acceptance period.
+        var cohortMedian = Median([.. profiles.Select(profile => (double)profile.Performance.AcceptedLastWeek)]);
 
-        var remaining = eligible
+        var remaining = profiles
             .Select(profile => new PlannedCandidate(
                 profile,
                 Score.Calculate(

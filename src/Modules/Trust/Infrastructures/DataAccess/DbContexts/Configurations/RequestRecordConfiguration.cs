@@ -25,6 +25,7 @@ public sealed class RequestRecordConfiguration : IEntityTypeConfiguration<Reques
         builder.Property(record => record.FinishedAt);
 
         builder.Ignore(record => record.IsFinished);
+        builder.Ignore(record => record.IsStartedByFinish);
 
         builder.HasIndex(record => new { record.RequestId, record.AcceptedAt });
 

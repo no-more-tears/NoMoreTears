@@ -51,7 +51,9 @@ public sealed class ReviewService(
             now);
 
         // FR-TRS-04: a review of a disputed request does not influence the reputation until the incident is closed.
-        if (await incidents.FindOpenForRequestAsync(requestId, cancellationToken) is { } openIncident)
+        // An incident about another master of a republished request does not dispute this review.
+        if (await incidents.FindOpenForRequestAsync(requestId, cancellationToken) is { } openIncident
+            && openIncident.Involves(Party.Of(PartyRole.Master, review.MasterId)))
         {
             review.Freeze(openIncident.Id, now);
         }

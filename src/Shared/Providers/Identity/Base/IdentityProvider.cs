@@ -11,6 +11,7 @@ using NoMoreTears.Shared.Providers.Identity.Contracts.Sessions;
 using NoMoreTears.Shared.Providers.Identity.Contracts.Tokens;
 using NoMoreTears.Shared.Providers.Identity.Diagnostics;
 using NoMoreTears.Shared.Providers.Identity.Persistence;
+using NoMoreTears.Shared.Providers.Identity.Persistence.Configurations;
 using NoMoreTears.Shared.Providers.Identity.Persistence.Entities;
 using NoMoreTears.Shared.Providers.Identity.Registration.Configuration;
 using NoMoreTears.Shared.Providers.Identity.Security;
@@ -134,9 +135,9 @@ internal sealed partial class IdentityProvider(
             LastActivityAt = now,
             ExpiresAt = now + _sessions.SessionLifetime,
             MfaVerified = mfaVerified,
-            IpAddress = client.IpAddress,
-            UserAgent = client.UserAgent,
-            DeviceId = client.DeviceId
+            IpAddress = FitIpAddress(client.IpAddress),
+            UserAgent = Shorten(client.UserAgent, ColumnLengths.UserAgent),
+            DeviceId = Shorten(client.DeviceId, ColumnLengths.DeviceId)
         };
 
         var (secret, token) = CreateRefreshToken(session, now);
@@ -232,6 +233,19 @@ internal sealed partial class IdentityProvider(
 
     private static string Normalize(string value) =>
         value.Trim().ToUpperInvariant();
+
+    /// <summary>
+    ///     Cuts client-supplied text (headers have no length limit of their own) to the column length,
+    ///     so an unusually long header cannot make sign-in fail.
+    /// </summary>
+    private static string? Shorten(string? value, int maxLength) =>
+        value is null || value.Length <= maxLength ? value : value[..maxLength];
+
+    /// <summary>
+    ///     A shortened address would be wrong, so an address that does not fit the column is not stored.
+    /// </summary>
+    private static string? FitIpAddress(string? value) =>
+        value is null || value.Length <= ColumnLengths.IpAddress ? value : null;
 
     private static bool IsUniqueViolation(DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };

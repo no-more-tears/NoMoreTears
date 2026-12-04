@@ -23,6 +23,11 @@ public sealed class TrustJobsOptions
     public TimeSpan ReputationInterval { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>
+    ///     How often uploaded evidence files that were never attached are deleted.
+    /// </summary>
+    public TimeSpan UploadCleanupInterval { get; set; } = TimeSpan.FromHours(1);
+
+    /// <summary>
     ///     Items processed in one transaction; a run repeats batches until fewer are due.
     /// </summary>
     public int BatchSize { get; set; } = 100;

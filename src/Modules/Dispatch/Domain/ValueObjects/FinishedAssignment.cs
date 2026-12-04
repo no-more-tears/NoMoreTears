@@ -65,4 +65,27 @@ public sealed record FinishedAssignment
             outcome,
             finishedAt > assignment.AcceptedAt ? finishedAt : assignment.AcceptedAt);
     }
+
+    /// <summary>
+    ///     Creates a finished assignment of a request whose acceptance Dispatch has not seen yet.
+    ///     The acceptance moment is <see cref="UnknownAcceptedAt"/>, so the request neither counts as a recent
+    ///     acceptance for fair load nor as an acceptance of a later publication.
+    /// </summary>
+    public static FinishedAssignment WithoutAcceptance(
+        Guid requestId,
+        AssignmentOutcome outcome,
+        DateTimeOffset finishedAt)
+    {
+        if (!Enum.IsDefined(outcome))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Outcome is unknown.");
+        }
+
+        return new FinishedAssignment(requestId, UnknownAcceptedAt, outcome, finishedAt);
+    }
+
+    /// <summary>
+    ///     Acceptance moment of a request finished before Dispatch saw its acceptance.
+    /// </summary>
+    public static DateTimeOffset UnknownAcceptedAt { get; } = DateTimeOffset.UnixEpoch;
 }

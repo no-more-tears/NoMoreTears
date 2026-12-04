@@ -48,6 +48,17 @@ public static class MasterRules
     public const long MaxDocumentSizeInBytes = 25L * 1024 * 1024;
 
     /// <summary>
+    ///     Maximum number of verification documents of one profile: an identity document and qualification
+    ///     documents for the categories, with room for replacements. Removed documents free their place.
+    /// </summary>
+    public const int MaxDocumentsPerMaster = 30;
+
+    /// <summary>
+    ///     Maximum number of files of one master that wait for the check at the same time.
+    /// </summary>
+    public const int MaxPendingUploadsPerMaster = 5;
+
+    /// <summary>
     ///     Maximum length of a first or last name.
     /// </summary>
     public const int MaxNamePartLength = 100;

@@ -8,6 +8,11 @@ namespace NoMoreTears.Shared.Providers.Identity.Registration.Configuration;
 public sealed class MaintenanceOptions
 {
     /// <summary>
+    ///     Name of the configuration section.
+    /// </summary>
+    public const string SectionName = "Maintenance";
+
+    /// <summary>
     ///     Period between cleanup runs.
     /// </summary>
     [Range(typeof(TimeSpan), "00:01:00", "7.00:00:00")]

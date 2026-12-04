@@ -18,7 +18,7 @@ namespace NoMoreTears.Modules.Notification.HostSide.Migrations.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("notification")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -311,14 +311,16 @@ namespace NoMoreTears.Modules.Notification.HostSide.Migrations.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RecipientId")
-                        .HasDatabaseName("IX_Notifications_RecipientId_Undelivered")
-                        .HasFilter("\"DeliveredAt\" IS NULL AND \"IsDeleted\" = false");
-
                     b.HasIndex("RecipientId", "CreatedAt");
 
                     b.HasIndex("SourceEventId", "RecipientId")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "RecipientId" }, "IX_Notifications_RecipientId_Undelivered")
+                        .HasFilter("\"DeliveredAt\" IS NULL AND \"IsDeleted\" = false");
+
+                    b.HasIndex(new[] { "RecipientId" }, "IX_Notifications_RecipientId_Unread")
+                        .HasFilter("\"ReadAt\" IS NULL AND \"IsDeleted\" = false");
 
                     b.ToTable("Notifications", "notification");
                 });

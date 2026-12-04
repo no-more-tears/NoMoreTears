@@ -21,6 +21,7 @@ public static class CustomModelBuilder
             .ApplyConfiguration(new ClientRestrictionConfiguration())
             .ApplyConfiguration(new MasterAccessConfiguration())
             .ApplyConfiguration(new ServiceCategoryConfiguration())
+            .ApplyConfiguration(new ClosedIncidentConfiguration())
             .AddTransactionalOutbox()
             .ApplySoftDeleteQueryFilter();
     }

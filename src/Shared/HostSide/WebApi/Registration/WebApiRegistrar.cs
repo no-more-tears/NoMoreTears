@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -155,6 +156,19 @@ public static class WebApiRegistrar
     {
         var modules = app.ApplicationServices
             .GetRequiredService<IReadOnlyList<IWebModule>>();
+
+        // Browsers must not guess content types (for example render an uploaded file as HTML). Set when the response
+        // starts, so the header also survives the exception handler, which clears the headers of failed responses.
+        app.Use(static (context, next) =>
+        {
+            context.Response.OnStarting(static state =>
+            {
+                ((HttpResponse)state).Headers.XContentTypeOptions = "nosniff";
+                return Task.CompletedTask;
+            }, context.Response);
+
+            return next(context);
+        });
 
         foreach (var module in modules)
         {

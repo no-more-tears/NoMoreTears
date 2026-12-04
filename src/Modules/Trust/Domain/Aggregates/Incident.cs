@@ -298,25 +298,37 @@ public sealed class Incident
 
     /// <summary>
     ///     Makes the arbitration decision with the mandatory justification after evidence collection.
+    ///     The arbiter who took the incident into review decides it; PlatformAdministrator can decide instead of them.
     /// </summary>
     public void Decide(
-        Guid arbiterId,
+        Actor arbiter,
         DecisionOutcome outcome,
         Justification justification,
         DateTimeOffset decidedAt)
     {
+        ArgumentNullException.ThrowIfNull(arbiter);
         EnsureStatusIn("decide", IncidentStatus.InReview);
+
+        if (arbiter.Role is not (ActorRole.PlatformSupport or ActorRole.PlatformAdministrator))
+        {
+            throw new ActorRoleMismatchException("An incident is decided by PlatformSupport or PlatformAdministrator.");
+        }
+
+        if (arbiter.Role is ActorRole.PlatformSupport && arbiter.UserId != ArbiterId)
+        {
+            throw new ArbiterMismatchException();
+        }
 
         if (decidedAt < EvidenceDeadline)
         {
             throw new EvidenceCollectionNotFinishedException(EvidenceDeadline);
         }
 
-        Decision = Decision.Of(arbiterId, outcome, justification, decidedAt);
+        Decision = Decision.Of(arbiter.UserId!.Value, outcome, justification, decidedAt);
         AppealDeadline = decidedAt + TrustRules.AppealWindow;
         Status = IncidentStatus.Decided;
 
-        Record(AuditAction.IncidentDecided, Actor.Of(ActorRole.PlatformSupport, arbiterId), justification.Value, decidedAt);
+        Record(AuditAction.IncidentDecided, arbiter, justification.Value, decidedAt);
     }
 
     /// <summary>

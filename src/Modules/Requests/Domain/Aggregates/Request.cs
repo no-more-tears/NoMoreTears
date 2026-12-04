@@ -422,6 +422,12 @@ public sealed class Request : AuditableEntity<Guid>
 
         var assignment = Assignment!;
 
+        // The master marked the work as done, so they arrived; the client can object or complain instead.
+        if (_statusHistory.Exists(change => change.Transition is StatusTransition.MarkedAsDone && change.OccurredAt >= assignment.AcceptedAt))
+        {
+            throw new NoShowAfterCompletionException();
+        }
+
         if (!assignment.IsArrivalOverdueAt(reportedAt))
         {
             throw new RequestDeadlineNotReachedException(
@@ -523,7 +529,11 @@ public sealed class Request : AuditableEntity<Guid>
         DateTimeOffset disputedAt)
     {
         EnsureNotEmpty(incidentId, nameof(incidentId));
-        EnsureStatusIn("dispute", RequestStatus.InProgress, RequestStatus.AwaitingConfirmation, RequestStatus.Completed, RequestStatus.Failed);
+
+        if (!CanBeDisputed())
+        {
+            throw new InvalidRequestStatusTransitionException(Status, "dispute");
+        }
 
         IncidentId = incidentId;
         StatusBeforeDispute = Status;
@@ -547,7 +557,40 @@ public sealed class Request : AuditableEntity<Guid>
         var previousStatus = StatusBeforeDispute!.Value;
         IncidentId = null;
         StatusBeforeDispute = null;
+
+        // The client could not confirm or object while the dispute lasted, so the confirmation period starts again.
+        if (previousStatus is RequestStatus.AwaitingConfirmation)
+        {
+            ConfirmationDeadline = settledAt + RequestRules.CompletionConfirmationPeriod;
+        }
+
         ChangeStatus(previousStatus, StatusTransition.DisputeSettled, Initiator.System, null, settledAt);
+    }
+
+    /// <summary>
+    ///     Returns whether the request is in a status a complaint can dispute.
+    /// </summary>
+    public bool CanBeDisputed()
+    {
+        return Status is RequestStatus.InProgress
+            or RequestStatus.AwaitingConfirmation
+            or RequestStatus.Completed
+            or RequestStatus.Failed;
+    }
+
+    /// <summary>
+    ///     Returns whether the user is the client or the currently assigned master of the request.
+    /// </summary>
+    public bool IsParticipant(
+        InitiatorRole role,
+        Guid userId)
+    {
+        return role switch
+        {
+            InitiatorRole.Client => ClientId == userId,
+            InitiatorRole.Master => Assignment is not null && Assignment.IsAssignedTo(userId),
+            _ => false
+        };
     }
 
     /// <summary>

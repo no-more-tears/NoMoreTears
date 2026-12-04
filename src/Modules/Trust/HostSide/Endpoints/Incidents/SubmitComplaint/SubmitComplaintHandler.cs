@@ -10,7 +10,7 @@ public static class SubmitComplaintHandler
         [FromServices] ISender sender,
         CancellationToken cancellationToken)
     {
-        var command = new SubmitComplaintCommand(currentUserSession.GetRequiredUserId(), request.RequestId, request.Statement, request.FileIds);
+        var command = new SubmitComplaintCommand(currentUserSession.GetRequiredUserId(), request.RequestId, request.SubjectId, request.Statement, request.FileIds);
 
         var response = await sender.Send(command, cancellationToken);
 

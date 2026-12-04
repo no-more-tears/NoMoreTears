@@ -18,7 +18,7 @@ namespace NoMoreTears.Modules.Masters.HostSide.Migrations.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("masters")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -217,6 +217,11 @@ namespace NoMoreTears.Modules.Masters.HostSide.Migrations.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -224,7 +229,7 @@ namespace NoMoreTears.Modules.Masters.HostSide.Migrations.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("NormalizedName")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
 
@@ -365,9 +370,7 @@ namespace NoMoreTears.Modules.Masters.HostSide.Migrations.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("IsAvailable");
-
-                    b.HasIndex("Verification");
+                    b.HasIndex("Verification", "SubmittedAt", "CreatedAt", "Id");
 
                     b.ToTable("Masters", "masters");
                 });
@@ -569,6 +572,36 @@ namespace NoMoreTears.Modules.Masters.HostSide.Migrations.Migrations
                                 .HasForeignKey("MasterId");
                         });
 
+                    b.OwnsMany("NoMoreTears.Modules.Masters.Domain.Entities.VerificationHold", "VerificationHolds", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("MasterId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid?>("MeasureId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<DateTimeOffset>("PlacedAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("Reason")
+                                .IsRequired()
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("MasterId", "MeasureId")
+                                .IsUnique();
+
+                            b1.ToTable("MasterVerificationHolds", "masters");
+
+                            b1.WithOwner()
+                                .HasForeignKey("MasterId");
+                        });
+
                     b.OwnsOne("NoMoreTears.Modules.Masters.Domain.ValueObjects.Avatar", "Avatar", b1 =>
                         {
                             b1.Property<Guid>("MasterId")
@@ -623,29 +656,6 @@ namespace NoMoreTears.Modules.Masters.HostSide.Migrations.Migrations
                                 .HasForeignKey("MasterId");
                         });
 
-                    b.OwnsOne("NoMoreTears.Modules.Masters.Domain.ValueObjects.VerificationHold", "VerificationHold", b1 =>
-                        {
-                            b1.Property<Guid>("MasterId")
-                                .HasColumnType("uuid");
-
-                            b1.Property<DateTimeOffset>("PlacedAt")
-                                .HasColumnType("timestamp with time zone")
-                                .HasColumnName("VerificationHoldPlacedAt");
-
-                            b1.Property<string>("Reason")
-                                .IsRequired()
-                                .HasMaxLength(1000)
-                                .HasColumnType("character varying(1000)")
-                                .HasColumnName("VerificationHoldReason");
-
-                            b1.HasKey("MasterId");
-
-                            b1.ToTable("Masters", "masters");
-
-                            b1.WithOwner()
-                                .HasForeignKey("MasterId");
-                        });
-
                     b.Navigation("Avatar");
 
                     b.Navigation("Categories");
@@ -659,7 +669,7 @@ namespace NoMoreTears.Modules.Masters.HostSide.Migrations.Migrations
 
                     b.Navigation("ServiceAreaReview");
 
-                    b.Navigation("VerificationHold");
+                    b.Navigation("VerificationHolds");
 
                     b.Navigation("VerificationReview");
                 });

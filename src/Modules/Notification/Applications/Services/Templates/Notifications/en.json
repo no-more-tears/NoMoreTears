@@ -9,7 +9,18 @@
     "IdentityDocument": "identity document",
     "QualificationDocument": "qualification document",
     "NoShow": "the master did not arrive",
-    "MasterRefusal": "the master refused the work"
+    "MasterRefusal": "the master refused the work",
+    "Published": "published",
+    "Expired": "expired",
+    "InProgress": "in progress",
+    "AwaitingConfirmation": "awaiting confirmation",
+    "Completed": "completed",
+    "Failed": "failed",
+    "Cancelled": "cancelled",
+    "DecisionUpheld": "the decision was upheld",
+    "DecisionOverturned": "the decision was overturned",
+    "ViolationConfirmed": "violation confirmed",
+    "ViolationNotConfirmed": "violation not confirmed"
   },
   "texts": {
     "masters.verification.submitted": {
@@ -108,6 +119,14 @@
       "title": "Photo rejected",
       "body": "The photo \"{{fileName}}\" was not accepted. Reason: {{reason}}."
     },
+    "requests.request.disputed": {
+      "title": "Request disputed",
+      "body": "A complaint about the request was accepted. The request is on hold until the incident is closed."
+    },
+    "requests.request.dispute-settled": {
+      "title": "Dispute closed",
+      "body": "The incident was closed, the request returned to the status \"{{status:t}}\"."
+    },
     "dispatch.feed.offered": {
       "title": "New request in the feed",
       "body": "A request was offered to you. It can be accepted until {{acceptanceDeadline}}."
@@ -119,6 +138,10 @@
     "trust.incident.decided": {
       "title": "Incident decided",
       "body": "A decision was made on the incident. It can be appealed until {{appealDeadline}}."
+    },
+    "trust.incident.appeal-decided": {
+      "title": "Appeal decided",
+      "body": "The appeal against the incident decision was reviewed: {{outcome:t}}. Final result: {{finalOutcome:t}}."
     },
     "trust.sanction.imposed": {
       "title": "Sanction imposed",

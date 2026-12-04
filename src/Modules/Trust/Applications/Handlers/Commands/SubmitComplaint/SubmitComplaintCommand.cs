@@ -8,5 +8,6 @@ namespace NoMoreTears.Modules.Trust.Applications.Handlers.Commands.SubmitComplai
 public sealed record SubmitComplaintCommand(
     Guid UserId,
     Guid RequestId,
+    Guid? SubjectId,
     string Statement,
     IReadOnlyList<Guid>? FileIds) : ICommand<IncidentResponse>, ITrustParticipantRequest;

@@ -29,7 +29,7 @@ public sealed class RequestRecord : AuditableEntity<Guid>
     /// <summary>
     ///     Moment of the acceptance.
     /// </summary>
-    public DateTimeOffset AcceptedAt { get; }
+    public DateTimeOffset AcceptedAt { get; private set; }
 
     /// <summary>
     ///     State of the request relevant for reviews and complaints.
@@ -121,6 +121,28 @@ public sealed class RequestRecord : AuditableEntity<Guid>
     public bool CancelByClient(DateTimeOffset cancelledAt)
     {
         return Finish(RequestState.Other, RequestOutcome.CancelledByClient, cancelledAt);
+    }
+
+    /// <summary>
+    ///     Whether the record was started by its end because the acceptance event came later:
+    ///     its acceptance moment is the finish moment until the acceptance arrives.
+    /// </summary>
+    public bool IsStartedByFinish => IsFinished && AcceptedAt == FinishedAt;
+
+    /// <summary>
+    ///     Sets the real acceptance moment of a record started by its end (the events came out of order).
+    /// </summary>
+    public void CorrectAcceptance(
+        DateTimeOffset acceptedAt,
+        DateTimeOffset correctedAt)
+    {
+        if (!IsStartedByFinish || acceptedAt > AcceptedAt)
+        {
+            throw new InvalidRequestSnapshotException("Only a record started by its end can get an earlier acceptance moment.");
+        }
+
+        AcceptedAt = acceptedAt;
+        MarkAsUpdated(correctedAt);
     }
 
     /// <summary>

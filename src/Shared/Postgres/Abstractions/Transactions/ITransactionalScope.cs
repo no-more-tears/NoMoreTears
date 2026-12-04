@@ -35,4 +35,11 @@ public interface ITransactionalScope
     ///     for example messages added to the transactional outbox after the services saved their data.
     /// </summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Stops tracking every entity of the underlying <see cref="DbContext"/>, including outbox messages.
+    ///     Used before a retried attempt of a unit of work, so that changes of the rolled back attempt
+    ///     are neither saved again nor mistaken for persisted state.
+    /// </summary>
+    void ClearTrackedChanges();
 }

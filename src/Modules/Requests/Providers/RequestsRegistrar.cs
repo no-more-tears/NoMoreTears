@@ -52,6 +52,7 @@ public static class RequestsRegistrar
                     .AddRepository<ClientRestriction, Guid>()
                     .AddRepository<MasterAccess, Guid>()
                     .AddRepository<ServiceCategory, Guid>()
+                    .AddRepository<ClosedIncident, Guid>()
                     .AddTransactionalScope(HandlersAssembly.Assembly));
 
             return services;

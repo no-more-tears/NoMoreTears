@@ -62,7 +62,7 @@ public sealed class Sanction
     public DateTimeOffset? ExpiresAt { get; }
 
     /// <summary>
-    ///     Moment the sanction was lifted, for example after an accepted appeal.
+    ///     Moment the sanction was lifted or annulled after an overturned violation. A lifted sanction does not count on the ladder.
     /// </summary>
     public DateTimeOffset? LiftedAt { get; private set; }
 
@@ -197,6 +197,37 @@ public sealed class Sanction
 
         LiftedAt = liftedAt;
         Record(AuditAction.SanctionLifted, actor, justification.Value, liftedAt);
+    }
+
+    /// <summary>
+    ///     Annuls the sanction after its basis, the confirmed violation, was overturned on appeal.
+    ///     Unlike <see cref="Lift"/>, an expired sanction is annulled too, so it no longer counts on the ladder.
+    /// </summary>
+    /// <returns>Whether the sanction was in force at the moment of the annulment.</returns>
+    public bool Annul(
+        Actor actor,
+        Justification justification,
+        DateTimeOffset annulledAt)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(justification);
+
+        if (actor.Role is not ActorRole.PlatformAdministrator)
+        {
+            throw new ActorRoleMismatchException("Only PlatformAdministrator can annul a sanction.");
+        }
+
+        if (LiftedAt is not null)
+        {
+            throw new SanctionNotActiveException(Id);
+        }
+
+        var wasActive = IsActiveAt(annulledAt);
+
+        LiftedAt = annulledAt;
+        Record(AuditAction.SanctionAnnulled, actor, justification.Value, annulledAt);
+
+        return wasActive;
     }
 
     private void Record(

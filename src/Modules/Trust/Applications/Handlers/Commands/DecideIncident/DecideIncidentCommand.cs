@@ -5,6 +5,7 @@
 /// </summary>
 public sealed record DecideIncidentCommand(
     Guid ArbiterId,
+    bool AsAdministrator,
     Guid IncidentId,
     string Outcome,
     string Justification) : ICommand<IncidentResponse>;

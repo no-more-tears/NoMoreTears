@@ -1,8 +1,10 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using NoMoreTears.Shared.Postgres.Conventions;
 using NoMoreTears.Shared.Postgres.Extensions;
 using NoMoreTears.Shared.Postgres.Interceptors;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
@@ -63,6 +65,9 @@ public abstract class DbContextForge<TDbContext>(
                 builder
                     .CommandTimeout(blueprint.CommandTimeout)
                     .MaxBatchSize(blueprint.MaxBatchSize)
+                    // Owned collections and includes of several collections are loaded with one query per collection,
+                    // which avoids cartesian explosion; module queries rely on it.
+                    .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
                     .EnableRetryOnFailure(
                         maxRetryCount: blueprint.MaxRetryCount,
                         maxRetryDelay: blueprint.MaxRetryDelay,
@@ -86,6 +91,9 @@ public abstract class DbContextForge<TDbContext>(
                     loggerFactory.CreateLogger<SlowDbCommandInterceptor>(),
                     blueprint.SlowQueryThreshold)
             ]);
+
+        // DateTimeOffset values are stored in UTC (Npgsql rejects other offsets for timestamp with time zone).
+        ((IDbContextOptionsBuilderInfrastructure)optionsBuilder).AddOrUpdateExtension(new UtcDateTimeOffsetOptionsExtension());
 
         if (blueprint.SensitiveDataLogging)
         {

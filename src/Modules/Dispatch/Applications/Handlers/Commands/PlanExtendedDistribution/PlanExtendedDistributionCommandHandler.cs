@@ -8,12 +8,12 @@ public sealed class PlanExtendedDistributionCommandHandler(
         PlanExtendedDistributionCommand request,
         CancellationToken cancellationToken)
     {
-        var response = await distributionService.PlanExtensionAsync(
+        var offer = await distributionService.PlanExtensionAsync(
             request.RequestId,
             request.ExtendedAt,
             request.AcceptanceDeadline,
             cancellationToken);
 
-        await eventPublisher.PublishOfferedAsync(response, cancellationToken);
+        await eventPublisher.PublishOfferedAsync(offer, cancellationToken);
     }
 }

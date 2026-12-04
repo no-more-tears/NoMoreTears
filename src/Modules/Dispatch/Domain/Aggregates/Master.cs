@@ -183,24 +183,46 @@ public sealed class Master : AuditableEntity<Guid>
     }
 
     /// <summary>
-    ///     Returns whether the master is a candidate for a request of the category at the location (FR-DSP-01):
-    ///     a verified category, the zone covers the address, available, working and not suspended.
-    ///     The active requests limit and the cooldown are part of <see cref="ProfileFor"/>.
+    ///     Returns whether the master can serve a request of the category at the location regardless of the moment:
+    ///     a verified category, a work schedule and a zone that covers the address. Distributions are planned
+    ///     with this check, so masters who are temporarily unavailable still get the request once they are back.
+    /// </summary>
+    public bool CanServe(
+        Guid categoryId,
+        Coordinates location)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+
+        return ServiceArea is not null
+            && WorkSchedule is not null
+            && _categoryIds.Contains(categoryId)
+            && ServiceArea.Covers(location);
+    }
+
+    /// <summary>
+    ///     Returns whether the master is a candidate for a request of the category at the location at the given
+    ///     moment (FR-DSP-01): <see cref="CanServe"/>, available, working and not suspended.
+    ///     The active requests limit and the cooldown are checked by <see cref="CanTakeOnAt"/>.
     /// </summary>
     public bool IsEligibleFor(
         Guid categoryId,
         Coordinates location,
         DateTimeOffset moment)
     {
-        ArgumentNullException.ThrowIfNull(location);
+        return CanServe(categoryId, location) && IsReceivingRequestsAt(moment);
+    }
 
-        return ServiceArea is not null
-            && WorkSchedule is not null
-            && IsAvailable
-            && _categoryIds.Contains(categoryId)
-            && !IsSuspendedAt(moment)
-            && ServiceArea.Covers(location)
-            && WorkSchedule.IsWorkingAt(moment);
+    /// <summary>
+    ///     Returns whether a request of the category at the location may be shown or announced to the master
+    ///     at the given moment: <see cref="IsEligibleFor"/> and <see cref="CanTakeOnAt"/>.
+    /// </summary>
+    public bool CanBeOfferedAt(
+        Guid categoryId,
+        Coordinates location,
+        DispatchPolicy policy,
+        DateTimeOffset moment)
+    {
+        return IsEligibleFor(categoryId, location, moment) && CanTakeOnAt(policy, moment);
     }
 
     /// <summary>
@@ -246,15 +268,15 @@ public sealed class Master : AuditableEntity<Guid>
     }
 
     /// <summary>
-    ///     Builds the candidate profile of the master for a request at the location.
+    ///     Builds the candidate profile of the master for a request at the location. The scoring indicators and
+    ///     the Trust measures that shape the wave plan are taken at the given moment; availability, schedule,
+    ///     suspension and the load are checked when the request is shown or announced (<see cref="CanBeOfferedAt"/>).
     /// </summary>
     public CandidateProfile ProfileFor(
         Coordinates location,
-        DispatchPolicy policy,
         DateTimeOffset moment)
     {
         ArgumentNullException.ThrowIfNull(location);
-        ArgumentNullException.ThrowIfNull(policy);
 
         if (ServiceArea is null)
         {
@@ -266,19 +288,19 @@ public sealed class Master : AuditableEntity<Guid>
             PerformanceAt(moment),
             ServiceArea.DistanceInKilometersTo(location),
             ServiceArea.ReachInKilometers,
-            CanTakeOnAt(policy, moment),
             IsExcludedFromWaveOneAt(moment),
             HasActiveMeasure(MeasureKind.Restriction, moment));
     }
 
     /// <summary>
-    ///     Takes on a request accepted in Requests. A repeated acceptance of the same request is ignored.
+    ///     Takes on a request accepted in Requests. A repeated acceptance of the same request is ignored,
+    ///     as is an acceptance that arrives after the request was already finished (events may arrive out of order).
     /// </summary>
     public void TakeOn(
         Guid requestId,
         DateTimeOffset acceptedAt)
     {
-        if (HasActiveAssignment(requestId))
+        if (HasActiveAssignment(requestId) || HasFinishedAssignment(requestId))
         {
             return;
         }
@@ -298,6 +320,12 @@ public sealed class Master : AuditableEntity<Guid>
     /// </summary>
     public bool HasActiveAssignment(Guid requestId) =>
         _activeAssignments.Exists(assignment => assignment.RequestId == requestId);
+
+    /// <summary>
+    ///     Returns whether the request is among the finished requests of the master kept for the reliability period.
+    /// </summary>
+    public bool HasFinishedAssignment(Guid requestId) =>
+        _finishedAssignments.Exists(assignment => assignment.RequestId == requestId);
 
     /// <summary>
     ///     Records the reaction time of an acceptance and checks for automation (FR-DSP-07).
@@ -368,8 +396,10 @@ public sealed class Master : AuditableEntity<Guid>
         Guid requestId,
         DateTimeOffset completedAt)
     {
-        Finish(requestId, AssignmentOutcome.Completed, completedAt);
-        CompletedRequests++;
+        if (Finish(requestId, AssignmentOutcome.Completed, completedAt))
+        {
+            CompletedRequests++;
+        }
     }
 
     /// <summary>
@@ -402,7 +432,10 @@ public sealed class Master : AuditableEntity<Guid>
     {
         ArgumentNullException.ThrowIfNull(policy);
 
-        Finish(requestId, AssignmentOutcome.RefusedByMaster, refusedAt);
+        if (!Finish(requestId, AssignmentOutcome.RefusedByMaster, refusedAt))
+        {
+            return;
+        }
 
         var cooldownUntil = refusedAt + policy.Limits.CooldownAfterRefusal;
 
@@ -541,18 +574,37 @@ public sealed class Master : AuditableEntity<Guid>
         return _measures.Exists(measure => measure.Kind == kind && measure.IsActiveAt(moment));
     }
 
-    private void Finish(
+    /// <summary>
+    ///     Moves the request to the finished ones; returns <c>false</c> when it was already finished.
+    ///     When the end arrives before the acceptance (events may arrive out of order), the request is recorded as
+    ///     finished without an acceptance moment, so the late acceptance does not occupy a slot.
+    /// </summary>
+    private bool Finish(
         Guid requestId,
         AssignmentOutcome outcome,
         DateTimeOffset finishedAt)
     {
-        var assignment = _activeAssignments.Find(active => active.RequestId == requestId)
-            ?? throw new ActiveAssignmentNotFoundException(requestId);
+        if (HasFinishedAssignment(requestId))
+        {
+            return false;
+        }
 
-        _activeAssignments.Remove(assignment);
-        _finishedAssignments.Add(FinishedAssignment.Of(assignment, outcome, finishedAt));
+        var assignment = _activeAssignments.Find(active => active.RequestId == requestId);
+
+        if (assignment is null)
+        {
+            _finishedAssignments.Add(FinishedAssignment.WithoutAcceptance(requestId, outcome, finishedAt));
+        }
+        else
+        {
+            _activeAssignments.Remove(assignment);
+            _finishedAssignments.Add(FinishedAssignment.Of(assignment, outcome, finishedAt));
+        }
+
         _finishedAssignments.RemoveAll(finished => finished.FinishedAt <= finishedAt - DispatchRules.ReliabilityPeriod);
         MarkAsUpdated(finishedAt);
+
+        return true;
     }
 
     private bool LooksAutomated() =>

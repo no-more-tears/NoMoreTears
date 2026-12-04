@@ -32,8 +32,8 @@ public sealed class MasterConfiguration : IEntityTypeConfiguration<Master>
         ConfigureDocuments(builder);
         ConfigureSanctions(builder);
 
-        builder.HasIndex(master => master.Verification);
-        builder.HasIndex(master => master.IsAvailable);
+        // Review queue: filter by status, oldest submission first, then profiles that were never submitted.
+        builder.HasIndex(master => new { master.Verification, master.SubmittedAt, master.CreatedAt, master.Id });
     }
 
     private static void ConfigureProfile(EntityTypeBuilder<Master> builder)
@@ -94,20 +94,36 @@ public sealed class MasterConfiguration : IEntityTypeConfiguration<Master>
         builder.Property(master => master.RevokedAt);
         builder.Property(master => master.ReverificationAllowedFrom);
 
-        builder.OwnsOne(master => master.VerificationHold, hold =>
+        builder.Ignore(master => master.IsOnVerificationHold);
+
+        builder.OwnsMany(master => master.VerificationHolds, holds =>
         {
-            hold.Property(value => value.Reason)
-                .HasColumnName("VerificationHoldReason")
+            holds.ToTable("MasterVerificationHolds");
+
+            holds.WithOwner().HasForeignKey(MasterIdColumn);
+            holds.HasKey(hold => hold.Id);
+
+            holds.Property(hold => hold.Id).ValueGeneratedNever();
+
+            // Empty for the manual hold of PlatformSupport.
+            holds.Property(hold => hold.MeasureId);
+
+            holds.Property(hold => hold.Reason)
                 .HasConversion(
                     reason => reason.Value,
                     value => Reason.Of(value))
                 .HasMaxLength(MasterRules.MaxReasonLength)
                 .IsRequired();
 
-            hold.Property(value => value.PlacedAt)
-                .HasColumnName("VerificationHoldPlacedAt")
-                .IsRequired();
+            holds.Property(hold => hold.PlacedAt).IsRequired();
+
+            holds.Ignore(hold => hold.IsManual);
+
+            // One hold per temporary measure; also serves the lookups by master.
+            holds.HasIndex(MasterIdColumn, nameof(VerificationHold.MeasureId)).IsUnique();
         });
+
+        builder.Navigation(master => master.VerificationHolds).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 
     private static void ConfigureServiceArea(EntityTypeBuilder<Master> builder)

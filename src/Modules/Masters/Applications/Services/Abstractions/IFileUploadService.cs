@@ -38,6 +38,15 @@ public interface IFileUploadService
         Guid uploadId,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Fails an upload whose check could not be completed after all retries. The staged file and the permanent
+    ///     object that a failed attempt may have written are returned for removal.
+    ///     Returns <c>null</c> when the upload was already processed.
+    /// </summary>
+    Task<UploadProcessingResult?> AbandonAsync(
+        Guid uploadId,
+        CancellationToken cancellationToken);
+
     Task<FileContentResponse> OpenAvatarAsync(
         Guid masterId,
         CancellationToken cancellationToken);

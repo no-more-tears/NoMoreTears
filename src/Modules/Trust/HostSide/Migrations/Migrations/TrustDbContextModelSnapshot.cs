@@ -225,7 +225,11 @@ namespace NoMoreTears.Modules.Trust.HostSide.Migrations.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OwnerId");
+                    b.HasIndex(new[] { "CreatedAt" }, "IX_EvidenceUploads_CreatedAt_Unattached")
+                        .HasFilter("\"IncidentId\" IS NULL");
+
+                    b.HasIndex(new[] { "OwnerId", "CreatedAt" }, "IX_EvidenceUploads_OwnerId_CreatedAt_Unattached")
+                        .HasFilter("\"IncidentId\" IS NULL");
 
                     b.ToTable("EvidenceUploads", "trust");
                 });
@@ -469,6 +473,8 @@ namespace NoMoreTears.Modules.Trust.HostSide.Migrations.Migrations
                     b.HasIndex("ClientId", "MasterId");
 
                     b.HasIndex("MasterId", "Status");
+
+                    b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("Reviews", "trust");
                 });

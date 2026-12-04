@@ -8,7 +8,9 @@ using NoMoreTears.Shared.RabbitMq.Abstractions;
 namespace NoMoreTears.Modules.Dispatch.HostSide.Consumers.Consumers.Requests;
 
 /// <summary>
-///     Withdraws the distribution of a cancelled request or frees the slot of the master who accepted it.
+///     Withdraws the distribution of a cancelled request and frees the slot of the master who accepted it.
+///     The distribution is withdrawn after an acceptance too: when the acceptance has not been recorded yet,
+///     the request must not stay in the feeds until its deadline.
 /// </summary>
 public sealed class RequestCancelledEventConsumer(
     ISender sender) : IEventConsumer<RequestCancelledEvent>
@@ -28,7 +30,6 @@ public sealed class RequestCancelledEventConsumer(
                 message.CancelledAt);
 
             await sender.Send(command, context.CancellationToken);
-            return;
         }
 
         await sender.Send(new WithdrawDistributionCommand(message.RequestId), context.CancellationToken);
