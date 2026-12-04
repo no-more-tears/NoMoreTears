@@ -8,35 +8,22 @@ namespace NoMoreTears.Shared.Common.Utilities.Helpers;
 /// </summary>
 public static class IpAddressHelper
 {
-    /// <summary>Header name for the real client IP (set by reverse proxies) </summary>
-    private const string XRealIp = "X-Real-Ip";
-
-    /// <summary>Header name for the original forwarded IP (used with multiple proxies).</summary>
-    private const string XOriginalForwardedIp = "X-Original-Forwarded-Ip";
-
     /// <summary>
     ///     Retrieves the client's IP address from the HTTP request.
     /// </summary>
+    /// <remarks>
+    ///     Only the connection address is used. Headers such as <c>X-Real-Ip</c> or <c>X-Forwarded-For</c> are set by the
+    ///     client and can be forged; behind a reverse proxy the forwarded headers middleware replaces the connection
+    ///     address with the forwarded one, and only for trusted proxies (<c>TrafficControl:KnownProxies</c>).
+    /// </remarks>
     public static IPAddress? GetIpAddress(this HttpRequest httpRequest)
     {
-        return TryGetIpAddressFromHeader(httpRequest, XOriginalForwardedIp)
-               ?? TryGetIpAddressFromHeader(httpRequest, XRealIp)
-               ?? httpRequest.HttpContext.Connection.RemoteIpAddress;
-    }
+        ArgumentNullException.ThrowIfNull(httpRequest);
 
-    /// <summary>
-    ///     Attempts to extract an IP address from a specific request header.
-    /// </summary>
-    private static IPAddress? TryGetIpAddressFromHeader(
-        HttpRequest httpRequest, 
-        string headerName)
-    {
-        if (httpRequest.Headers.TryGetValue(headerName, out var value)
-            && IPAddress.TryParse(value, out var ipAddress))
-        {
-            return ipAddress;
-        }
+        var ipAddress = httpRequest.HttpContext.Connection.RemoteIpAddress;
 
-        return null;
+        return ipAddress is { IsIPv4MappedToIPv6: true }
+            ? ipAddress.MapToIPv4()
+            : ipAddress;
     }
 }

@@ -28,7 +28,7 @@ internal static class MastersEvents
         return new MasterAccessUpdatedEvent(
             master.Id,
             master.Verification,
-            master.HasFeedAccess,
+            HasStandingFeedAccess(master),
             master.IsAvailable,
             VerifiedCategoryIds(master),
             master.ServiceArea,
@@ -38,6 +38,20 @@ internal static class MastersEvents
             ActiveUntil(master, nameof(SanctionKind.Suspension)),
             ChangedAt(master));
     }
+
+    /// <summary>
+    ///     Feed access that does not expire by itself: verified profile, at least one verified category, verified
+    ///     service area and no active suspension without an end date. A suspension with an end date is published
+    ///     only as <see cref="MasterAccessUpdatedEvent.SuspendedUntil"/>, which consumers compare with the current
+    ///     time; folding it into the flag would leave the master without feed after the suspension ends,
+    ///     because nothing is published at that moment.
+    /// </summary>
+    private static bool HasStandingFeedAccess(MasterResponse master) =>
+        master.Verification == nameof(VerificationStatus.Verified)
+        && master.Categories.Any(category => category.Status == nameof(ReviewStatus.Verified))
+        && master.ServiceAreaStatus == nameof(ReviewStatus.Verified)
+        && !master.Sanctions.Any(sanction =>
+            sanction.IsActive && sanction.Kind == nameof(SanctionKind.Suspension) && sanction.ExpiresAt is null);
 
     public static IReadOnlyList<Guid> VerifiedCategoryIds(MasterResponse master) =>
         [.. master.Categories

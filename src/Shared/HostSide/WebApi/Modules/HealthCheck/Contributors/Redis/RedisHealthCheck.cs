@@ -4,10 +4,15 @@ using StackExchange.Redis;
 namespace NoMoreTears.Shared.HostSide.WebApi.Modules.HealthCheck.Contributors.Redis;
 
 /// <summary>
-///     Executes a PING command against Redis and reports degraded status. 
+///     Executes a PING command against Redis and reports degraded status.
 /// </summary>
+/// <remarks>
+///     Uses a long-lived connection (the application multiplexer), because opening a connection per probe is expensive
+///     and the endpoint is public.
+/// </remarks>
 internal sealed class RedisHealthCheck(
-    RedisHealthCheckOptions options) : IHealthCheck
+    RedisHealthCheckOptions options,
+    IConnectionMultiplexer connection) : IHealthCheck
 {
     /// <inheritdoc />
     public async Task<HealthCheckResult> CheckHealthAsync(
@@ -16,17 +21,7 @@ internal sealed class RedisHealthCheck(
     {
         try
         {
-            var configurationOptions = ConfigurationOptions.Parse(options.ConnectionString);
-
-            if (!string.IsNullOrEmpty(options.Password))
-            {
-                configurationOptions.Password = options.Password;
-            }
-
-            using var connection = await ConnectionMultiplexer.ConnectAsync(configurationOptions);
-
-            var db = connection.GetDatabase();
-            var elapsed = await db.PingAsync();
+            var elapsed = await connection.GetDatabase().PingAsync();
 
             if (options.DegradedThresholdMs.HasValue
                 && elapsed.TotalMilliseconds > options.DegradedThresholdMs.Value)

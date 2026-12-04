@@ -68,6 +68,22 @@ public static class TrustRules
     public const int MaxStorageKeyLength = 1024;
 
     /// <summary>
+    ///     Maximum number of uploaded files of one user that are not attached to a complaint or evidence yet.
+    /// </summary>
+    public const int MaxUnattachedEvidenceUploads = 20;
+
+    /// <summary>
+    ///     Period after the upload during which a file can be attached to a complaint or evidence.
+    /// </summary>
+    public static readonly TimeSpan EvidenceUploadAttachPeriod = TimeSpan.FromHours(24);
+
+    /// <summary>
+    ///     Age after which an unattached upload is deleted. It exceeds the attach period,
+    ///     so a file is never deleted while a transaction attaching it is still running.
+    /// </summary>
+    public static readonly TimeSpan UnattachedEvidenceUploadRetention = EvidenceUploadAttachPeriod + TimeSpan.FromHours(1);
+
+    /// <summary>
     ///     Period after completion during which the client can leave a review.
     /// </summary>
     public static readonly TimeSpan ReviewWindow = TimeSpan.FromDays(14);

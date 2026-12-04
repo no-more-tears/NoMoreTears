@@ -18,5 +18,6 @@ public enum AuditAction
     MeasureEscalated,
     MeasureConfirmed,
     MeasureLifted,
-    MeasureExpired
+    MeasureExpired,
+    SanctionAnnulled
 }

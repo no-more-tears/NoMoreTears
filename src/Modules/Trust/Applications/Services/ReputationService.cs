@@ -61,8 +61,9 @@ public sealed class ReputationService(
             return existing.ToResponse();
         }
 
+        var now = timeProvider.GetUtcNow();
         var reputation = Reputation.Create(masterId, registeredAt);
-        await CalculateAsync(reputation, timeProvider.GetUtcNow(), cancellationToken);
+        await CalculateAsync(reputation, now, await PlatformAverageAsync(now, cancellationToken), cancellationToken);
         await reputations.CreateAsync(reputation, cancellationToken);
 
         logger.LogInformation("Reputation of master {MasterId} registered", masterId);
@@ -79,17 +80,18 @@ public sealed class ReputationService(
         var reputation = await reputations
             .AsQueryable()
             .FirstOrDefaultAsync(found => found.Id == masterId, cancellationToken);
+        var platformAverage = await PlatformAverageAsync(now, cancellationToken);
 
         if (reputation is null)
         {
             // An event of Requests can come before the profile event of Masters.
             reputation = Reputation.Create(masterId, now);
-            await CalculateAsync(reputation, now, cancellationToken);
+            await CalculateAsync(reputation, now, platformAverage, cancellationToken);
             await reputations.CreateAsync(reputation, cancellationToken);
         }
         else
         {
-            await CalculateAsync(reputation, now, cancellationToken);
+            await CalculateAsync(reputation, now, platformAverage, cancellationToken);
             await reputations.UpdateAsync(reputation, cancellationToken);
         }
 
@@ -114,9 +116,12 @@ public sealed class ReputationService(
             .Take(batchSize)
             .ToListAsync(cancellationToken);
 
+        // C is the same for every master of the batch, so it is calculated once.
+        var platformAverage = stale.Count > 0 ? await PlatformAverageAsync(now, cancellationToken) : DefaultPlatformAverageRating;
+
         foreach (var reputation in stale)
         {
-            await CalculateAsync(reputation, now, cancellationToken);
+            await CalculateAsync(reputation, now, platformAverage, cancellationToken);
         }
 
         if (stale.Count > 0)
@@ -127,9 +132,24 @@ public sealed class ReputationService(
         return [.. stale.Select(reputation => reputation.ToResponse())];
     }
 
+    // C: the average rating of the verified reviews of the platform over the reliability period.
+    private async Task<double> PlatformAverageAsync(
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var since = now - TrustRules.ReliabilityPeriod;
+
+        return await reviews
+            .AsQueryable()
+            .Where(review => review.Status == ReviewStatus.Active && review.Weight > 0 && review.CreatedAt >= since)
+            .AverageAsync(review => (double?)review.Rating.Value, cancellationToken)
+            ?? DefaultPlatformAverageRating;
+    }
+
     private async Task CalculateAsync(
         Reputation reputation,
         DateTimeOffset now,
+        double platformAverage,
         CancellationToken cancellationToken)
     {
         var since = now - TrustRules.ReliabilityPeriod;
@@ -139,12 +159,6 @@ public sealed class ReputationService(
             .AsNoTracking()
             .Where(review => review.MasterId == reputation.Id && review.Status == ReviewStatus.Active && review.Weight > 0)
             .ToListAsync(cancellationToken);
-
-        var platformAverage = await reviews
-            .AsQueryable()
-            .Where(review => review.Status == ReviewStatus.Active && review.Weight > 0 && review.CreatedAt >= since)
-            .AverageAsync(review => (double?)review.Rating.Value, cancellationToken)
-            ?? DefaultPlatformAverageRating;
 
         // Cancellations by the client after the acceptance do not lower the reliability of the master.
         var recentOutcomes = await records

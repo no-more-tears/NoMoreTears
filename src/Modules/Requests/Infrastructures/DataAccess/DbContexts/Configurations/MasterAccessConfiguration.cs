@@ -18,6 +18,7 @@ public sealed class MasterAccessConfiguration : IEntityTypeConfiguration<MasterA
         builder.ToTable("MasterAccesses");
 
         builder.ConfigureAuditableEntity<MasterAccess, Guid>();
+        builder.UseOptimisticConcurrency();
 
         builder.Ignore(access => access.AcceptableCategoryIds);
 

@@ -10,8 +10,11 @@ namespace NoMoreTears.Shared.FileStorage;
 
 public sealed class S3FileStorage(
     IMinioClient minioClient,
+    FileStorageOptions options,
     ILogger<S3FileStorage> logger) : IFileStorage
 {
+    private const int TempFileBufferSize = 81920;
+
     private static readonly ConcurrentDictionary<string, byte> KnownBuckets = new();
 
     public async Task UploadFileAsync(
@@ -67,40 +70,35 @@ public sealed class S3FileStorage(
         string fileName,
         CancellationToken cancellationToken)
     {
-        var memoryStream = new MemoryStream();
+        var size = await GetSizeAsync(bucketName, fileName, cancellationToken);
 
-        try
+        if (size > options.MaxInMemoryDownloadSizeInBytes)
         {
-            var getObjectArgs = new GetObjectArgs()
-                .WithBucket(bucketName)
-                .WithObject(fileName)
-                .WithCallbackStream(async (stream, ct) =>
-                    await stream.CopyToAsync(memoryStream, ct));
-
-            await minioClient.GetObjectAsync(getObjectArgs, cancellationToken);
-            memoryStream.Position = 0;
-
-            logger.LogInformation(
-                "File '{FileName}' downloaded from bucket '{BucketName}'",
-                fileName, bucketName);
-
-            return memoryStream;
+            throw new FileStorageException(
+                $"File '{fileName}' in bucket '{bucketName}' has {size} bytes, more than the {options.MaxInMemoryDownloadSizeInBytes} bytes that can be loaded into memory.");
         }
-        catch (Exception ex)
-        {
-            await memoryStream.DisposeAsync();
 
-            switch (ex)
-            {
-                case OperationCanceledException:
-                    throw;
-                case ObjectNotFoundException or BucketNotFoundException:
-                    throw new FileNotFoundInStorageException(bucketName, fileName, ex);
-                default:
-                    throw new FileStorageException(
-                        $"Failed to download file '{fileName}' from bucket '{bucketName}'.", ex);
-            }
-        }
+        // One allocation of the exact size instead of repeated doubling of the buffer.
+        var memoryStream = new MemoryStream((int)size);
+        await DownloadIntoAsync(bucketName, fileName, memoryStream, cancellationToken);
+
+        return memoryStream;
+    }
+
+    public async Task<Stream> OpenReadAsync(
+        string bucketName,
+        string fileName,
+        CancellationToken cancellationToken)
+    {
+        var size = await GetSizeAsync(bucketName, fileName, cancellationToken);
+
+        Stream target = size <= options.InMemoryReadThresholdInBytes
+            ? new MemoryStream((int)size)
+            : CreateTempFile();
+
+        await DownloadIntoAsync(bucketName, fileName, target, cancellationToken);
+
+        return target;
     }
 
     public async Task DeleteFileAsync(
@@ -134,6 +132,91 @@ public sealed class S3FileStorage(
                 $"Failed to remove file '{fileName}' from bucket '{bucketName}'.", ex);
         }
     }
+
+    /// <summary>
+    ///     Reads the size of an object, so the download target can be chosen and sized before the body is read.
+    /// </summary>
+    private async Task<long> GetSizeAsync(
+        string bucketName,
+        string fileName,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var statObjectArgs = new StatObjectArgs()
+                .WithBucket(bucketName)
+                .WithObject(fileName);
+
+            var stat = await minioClient.StatObjectAsync(statObjectArgs, cancellationToken);
+            return Math.Max(stat.Size, 0);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or FileStorageException))
+        {
+            throw MapDownloadException(ex, bucketName, fileName);
+        }
+    }
+
+    /// <summary>
+    ///     Copies an object into <paramref name="target"/> and rewinds it; the target is disposed when the download fails.
+    /// </summary>
+    private async Task DownloadIntoAsync(
+        string bucketName,
+        string fileName,
+        Stream target,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var getObjectArgs = new GetObjectArgs()
+                .WithBucket(bucketName)
+                .WithObject(fileName)
+                .WithCallbackStream(async (stream, ct) =>
+                    await stream.CopyToAsync(target, ct));
+
+            await minioClient.GetObjectAsync(getObjectArgs, cancellationToken);
+            await target.FlushAsync(cancellationToken);
+            target.Position = 0;
+
+            logger.LogInformation(
+                "File '{FileName}' downloaded from bucket '{BucketName}'",
+                fileName, bucketName);
+        }
+        catch (Exception ex)
+        {
+            await target.DisposeAsync();
+
+            if (ex is OperationCanceledException or FileStorageException)
+            {
+                throw;
+            }
+
+            throw MapDownloadException(ex, bucketName, fileName);
+        }
+    }
+
+    private static FileStorageException MapDownloadException(
+        Exception exception,
+        string bucketName,
+        string fileName) =>
+        exception switch
+        {
+            ObjectNotFoundException or BucketNotFoundException =>
+                new FileNotFoundInStorageException(bucketName, fileName, exception),
+            _ => new FileStorageException(
+                $"Failed to download file '{fileName}' from bucket '{bucketName}'.", exception)
+        };
+
+    /// <summary>
+    ///     Temporary file that the operating system removes when the stream is closed, also after a crash of the process.
+    /// </summary>
+    private static FileStream CreateTempFile() =>
+        new(
+            Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()),
+            FileMode.CreateNew,
+            FileAccess.ReadWrite,
+            FileShare.None,
+            TempFileBufferSize,
+            FileOptions.DeleteOnClose | FileOptions.Asynchronous);
 
     private async Task EnsureBucketExistsAsync(
         string bucketName,

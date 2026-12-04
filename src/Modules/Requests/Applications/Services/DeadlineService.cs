@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NoMoreTears.Modules.Requests.Applications.Services.Abstractions;
+using NoMoreTears.Modules.Requests.Applications.Services.Extensions;
 using NoMoreTears.Modules.Requests.Applications.Services.Mappings;
 using NoMoreTears.Modules.Requests.Contracts.Responses;
 using NoMoreTears.Modules.Requests.Domain.Aggregates;
@@ -18,10 +19,6 @@ public sealed class DeadlineService(
     TimeProvider timeProvider,
     ILogger<DeadlineService> logger) : IDeadlineService
 {
-    private const string AdvisoryLockSql = "SELECT pg_advisory_xact_lock({0})";
-    private const long ExpirationLockKey = 0x5245_5155_4558_5052;
-    private const long CompletionLockKey = 0x5245_5155_434F_4D50;
-
     /// <inheritdoc />
     public async Task<IReadOnlyList<RequestResponse>> ExpireOverdueAsync(
         int batchSize,
@@ -29,7 +26,7 @@ public sealed class DeadlineService(
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
 
-        await requests.ExecuteRawSqlAsync(AdvisoryLockSql, cancellationToken, ExpirationLockKey);
+        await requests.LockAsync(AdvisoryLocks.ExpirationJob, cancellationToken);
 
         var now = timeProvider.GetUtcNow();
         var overdue = await requests
@@ -62,7 +59,7 @@ public sealed class DeadlineService(
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
 
-        await requests.ExecuteRawSqlAsync(AdvisoryLockSql, cancellationToken, CompletionLockKey);
+        await requests.LockAsync(AdvisoryLocks.CompletionJob, cancellationToken);
 
         var now = timeProvider.GetUtcNow();
         var overdue = await requests

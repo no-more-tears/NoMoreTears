@@ -107,11 +107,14 @@ public static class HostRegistrar
             .AddConsumer<RequestExpiredEvent, RequestExpiredEventConsumer>()
             .AddConsumer<RequestMediaUploadCompletedEvent, RequestMediaUploadCompletedEventConsumer>()
             .AddConsumer<RequestMediaUploadFailedEvent, RequestMediaUploadFailedEventConsumer>()
+            .AddConsumer<RequestDisputedEvent, RequestDisputedEventConsumer>()
+            .AddConsumer<RequestDisputeSettledEvent, RequestDisputeSettledEventConsumer>()
             // Dispatch: requests offered to the masters of a wave.
             .AddConsumer<RequestOfferedEvent, RequestOfferedEventConsumer>()
             // Trust: incidents, sanctions and temporary measures of clients and masters.
             .AddConsumer<IncidentOpenedEvent, IncidentOpenedEventConsumer>()
             .AddConsumer<IncidentDecidedEvent, IncidentDecidedEventConsumer>()
+            .AddConsumer<IncidentAppealDecidedEvent, IncidentAppealDecidedEventConsumer>()
             .AddConsumer<SanctionImposedEvent, SanctionImposedEventConsumer>()
             .AddConsumer<TemporaryMeasureAppliedEvent, TemporaryMeasureAppliedEventConsumer>();
     }

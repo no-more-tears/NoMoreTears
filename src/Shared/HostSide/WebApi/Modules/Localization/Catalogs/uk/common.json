@@ -18,6 +18,7 @@
   "The service is temporarily unavailable. Please try again later.": "Сервіс тимчасово недоступний. Спробуйте пізніше.",
   "An unexpected error occurred. Please contact support if the problem persists.": "Сталася неочікувана помилка. Якщо проблема повторюється, зверніться до служби підтримки.",
   "User is not authenticated.": "Користувача не автентифіковано.",
+  "The resource conflicts with an existing one.": "Ресурс конфліктує з уже наявним.",
 
   // Rate limiting (Shared/HostSide/Endpoints).
   "You have exceeded the allowed number of requests.": "Ви перевищили дозволену кількість запитів.",
@@ -28,6 +29,7 @@
   "Field '{0}': {1}": "Поле '{0}': {1:t}",
   "Access denied for operation '{0}'. Required roles: {1}.": "Доступ до операції '{0}' заборонено. Потрібні ролі: {1}.",
   "Page number must be greater than {0}.": "Номер сторінки має бути більшим за {0}.",
+  "Page number must not exceed {0}.": "Номер сторінки не може перевищувати {0}.",
   "Page size must not exceed {0} items.": "Розмір сторінки не може перевищувати {0} елементів.",
   "Page size must be greater than {0}.": "Розмір сторінки має бути більшим за {0}.",
   "The resource was changed by another operation. Reload it and try again.": "Ресурс змінено іншою операцією. Оновіть дані та спробуйте ще раз."

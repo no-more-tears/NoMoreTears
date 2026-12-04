@@ -10,7 +10,10 @@ internal static class ColumnLengths
     /// </summary>
     public const int Email = 320;
 
-    public const int Username = 64;
+    /// <summary>
+    ///     As long as an email address: registration without a username stores the email address as the username.
+    /// </summary>
+    public const int Username = Email;
 
     /// <summary>
     ///     Fits a BCrypt hash with room for future algorithms.

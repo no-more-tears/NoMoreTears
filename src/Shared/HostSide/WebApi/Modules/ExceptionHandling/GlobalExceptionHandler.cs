@@ -8,6 +8,7 @@ using NoMoreTears.Shared.Common.Exceptions.Client;
 using NoMoreTears.Shared.Common.Exceptions.Integration;
 using NoMoreTears.Shared.Common.Exceptions.Server;
 using NoMoreTears.Shared.Domain;
+using Npgsql;
 using System.Net;
 
 namespace NoMoreTears.Shared.HostSide.WebApi.Modules.ExceptionHandling;
@@ -20,16 +21,20 @@ public sealed class GlobalExceptionHandler(
      IProblemDetailsService detailsService,
      ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
+    private const string UniqueViolationMessage = "The resource conflicts with an existing one.";
+
     /// <inheritdoc />
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
-        Exception exception, 
+        Exception exception,
         CancellationToken cancellationToken)
     {
-        var statusCode = GetStatusCode(httpContext, exception);
+        var statusCode = GetStatusCode(exception);
         var problemDetails = CreateProblemDetails(exception, statusCode);
 
-        logger.LogError(
+        // Client errors are expected outcomes (validation, business rules, conflicts); only server errors are errors.
+        logger.Log(
+            (int)statusCode >= StatusCodes.Status500InternalServerError ? LogLevel.Error : LogLevel.Warning,
             exception,
             "Exception occurred while processing the HTTP {Method} {Path} with status code {StatusCode} and message: {Message}",
             httpContext.Request.Method,
@@ -57,9 +62,10 @@ public sealed class GlobalExceptionHandler(
     {
         string? title, detail;
 
-        if (environment.IsStaging()) // Should be IsDevelopment() in production, but using IsStaging() for testing purposes.
+        if (environment.IsDevelopment())
         {
-            title = $"$Error '{exception.GetType().FullName}' occurred with the following context: {exception.Message}";
+            // Stack traces are shown only to developers.
+            title = $"Error '{exception.GetType().FullName}' occurred with the following context: {exception.Message}";
             detail = exception.ToString();
         }
         else
@@ -73,6 +79,7 @@ public sealed class GlobalExceptionHandler(
                 NotFoundException => ("Not Found", exception.Message),
                 OperationCanceledException or ExternalTimeoutException => ("Request Timeout", "The request timed out. Please try again."),
                 ConflictException => ("Conflict", exception.Message),
+                _ when IsUniqueViolation(exception) => ("Conflict", UniqueViolationMessage),
                 GoneException => ("Gone", exception.Message),
                 TooManyRequestsException => ("Too Many Requests", exception.Message),
                 ServiceUnavailableException or ExternalUnavailableException => ("Service Unavailable", "The service is temporarily unavailable. Please try again later."),
@@ -91,15 +98,10 @@ public sealed class GlobalExceptionHandler(
     }
 
     /// <summary>
-    ///     Determines the appropriate HTTP status code based on the exception type and request path.
+    ///     Determines the appropriate HTTP status code based on the exception type.
     /// </summary>
-    private static HttpStatusCode GetStatusCode(HttpContext httpContext, Exception exception)
+    private static HttpStatusCode GetStatusCode(Exception exception)
     {
-        if (httpContext.Request.Path.HasValue && httpContext.Request.Path.Value.Contains("token/refresh"))
-        {
-            return HttpStatusCode.Unauthorized;
-        }
-
         return exception switch
         {
             ValidationException or BadRequestException or ExternalClientException => HttpStatusCode.BadRequest,
@@ -108,6 +110,8 @@ public sealed class GlobalExceptionHandler(
             NotFoundException => HttpStatusCode.NotFound,
             OperationCanceledException or ExternalTimeoutException => HttpStatusCode.RequestTimeout,
             ConflictException => HttpStatusCode.Conflict,
+            // A unique constraint rejected the write (for example a concurrent duplicate), the request conflicts with stored data.
+            _ when IsUniqueViolation(exception) => HttpStatusCode.Conflict,
             GoneException => HttpStatusCode.Gone,
             TooManyRequestsException => HttpStatusCode.TooManyRequests,
             ServiceUnavailableException or ExternalUnavailableException => HttpStatusCode.ServiceUnavailable,
@@ -115,6 +119,22 @@ public sealed class GlobalExceptionHandler(
             DomainException => HttpStatusCode.UnprocessableContent,
             _ => HttpStatusCode.InternalServerError
         };
+    }
+
+    /// <summary>
+    ///     Whether the exception (an EF Core <c>DbUpdateException</c> or a raw Npgsql error) was caused by a unique violation.
+    /// </summary>
+    private static bool IsUniqueViolation(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

@@ -18,11 +18,14 @@ public sealed class SanctionLiftedEventConsumer(
 
         var message = context.Message;
 
-        if (!TrustEventFilters.IsAboutClient(message.SubjectRole) || TrustEventFilters.RestrictionOf(message.Kind) is null)
+        if (!TrustEventFilters.IsAboutClient(message.SubjectRole)
+            || TrustEventFilters.RestrictionOf(message.Kind) is not { } restrictionKind)
         {
             return;
         }
 
-        await sender.Send(new LiftClientRestrictionCommand(message.SanctionId, message.LiftedAt), context.CancellationToken);
+        await sender.Send(
+            new LiftClientRestrictionCommand(message.SanctionId, message.SubjectId, restrictionKind, message.LiftedAt),
+            context.CancellationToken);
     }
 }

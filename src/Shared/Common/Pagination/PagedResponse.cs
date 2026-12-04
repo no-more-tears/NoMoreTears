@@ -26,5 +26,10 @@ public sealed record PagedResponse<TItem>(
     /// <summary>
     ///     Number of items to skip to read the given page.
     /// </summary>
-    public static int Offset(int pageNumber, int pageSize) => (Math.Max(pageNumber, 1) - 1) * pageSize;
+    /// <remarks>
+    ///     Computed in 64 bits and clamped to <see cref="int.MaxValue"/>, so a huge page number reads an empty page
+    ///     instead of overflowing into a negative offset.
+    /// </remarks>
+    public static int Offset(int pageNumber, int pageSize) =>
+        (int)Math.Min((Math.Max(pageNumber, 1) - 1L) * Math.Max(pageSize, 0), int.MaxValue);
 }

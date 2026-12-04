@@ -45,13 +45,20 @@ public sealed class IncidentService(
     public async Task<IncidentResult> SubmitComplaintAsync(
         Guid userId,
         Guid requestId,
+        Guid? subjectId,
         string statement,
         IReadOnlyList<Guid>? fileIds,
         CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        var record = await records.FindLatestAsync(requestId, cancellationToken)
-            ?? throw RepositoryExtensions.RequestNotFound(requestId);
+
+        // A republished request has an acceptance per master: the complainant names the counterparty,
+        // otherwise the latest acceptance is meant.
+        var record = subjectId is { } counterpartyId
+            ? await records.FindLatestOfPairAsync(requestId, userId, counterpartyId, cancellationToken)
+                ?? throw RepositoryExtensions.NotFound("Request '{0}' has no acceptance with the chosen participant.", requestId)
+            : await records.FindLatestAsync(requestId, cancellationToken)
+                ?? throw RepositoryExtensions.RequestNotFound(requestId);
         var complainant = record.PartyOf(userId)
             ?? throw new ForbiddenException("Only a participant of the request can complain.");
 
@@ -78,9 +85,12 @@ public sealed class IncidentService(
             upload.AttachTo(incident.Id, userId, now);
         }
 
+        // Only the review of the master of this acceptance is disputed, not the review of another master of the request.
         var review = await reviews
             .AsQueryable()
-            .FirstOrDefaultAsync(found => found.RequestId == requestId && found.Status == ReviewStatus.Active, cancellationToken);
+            .FirstOrDefaultAsync(
+                found => found.RequestId == requestId && found.MasterId == record.MasterId && found.Status == ReviewStatus.Active,
+                cancellationToken);
 
         review?.Freeze(incident.Id, now);
 
@@ -262,6 +272,7 @@ public sealed class IncidentService(
     /// <inheritdoc />
     public async Task<IncidentResponse> DecideAsync(
         Guid arbiterId,
+        bool asAdministrator,
         Guid incidentId,
         string outcome,
         string justification,
@@ -270,8 +281,9 @@ public sealed class IncidentService(
         var now = timeProvider.GetUtcNow();
         var decision = RepositoryExtensions.Parse<DecisionOutcome>(outcome, "Decision outcome '{0}' is unknown.");
         var incident = await incidents.GetTrackedAsync(incidentId, cancellationToken);
+        var arbiter = Actor.Of(asAdministrator ? ActorRole.PlatformAdministrator : ActorRole.PlatformSupport, arbiterId);
 
-        incident.Decide(arbiterId, decision, Justification.Of(justification), now);
+        incident.Decide(arbiter, decision, Justification.Of(justification), now);
         await incidents.UpdateAsync(incident, cancellationToken);
 
         logger.LogInformation("Incident {IncidentId} decided: {Outcome}", incidentId, decision);
@@ -294,29 +306,35 @@ public sealed class IncidentService(
 
         incident.DecideAppeal(administratorId, appealOutcome, reason, now);
 
+        var annulled = new List<Sanction>();
         var lifted = new List<Sanction>();
 
         if (!incident.IsViolationConfirmed)
         {
-            // An overturned violation is no basis for the sanctions imposed by the incident.
-            var imposed = await sanctions
+            // An overturned violation is no basis for the sanctions imposed by the incident: all of them are annulled,
+            // also the expired ones, so they no longer raise the ladder. Only the ones still in force are lifted downstream.
+            annulled = await sanctions
                 .AsQueryable()
                 .Where(sanction => sanction.IncidentId == incident.Id && sanction.LiftedAt == null)
                 .ToListAsync(cancellationToken);
 
-            foreach (var sanction in imposed.Where(sanction => sanction.IsActiveAt(now)))
+            var administrator = Actor.Of(ActorRole.PlatformAdministrator, administratorId);
+
+            foreach (var sanction in annulled)
             {
-                sanction.Lift(Actor.Of(ActorRole.PlatformAdministrator, administratorId), reason, now);
-                lifted.Add(sanction);
+                if (sanction.Annul(administrator, reason, now))
+                {
+                    lifted.Add(sanction);
+                }
             }
         }
 
         var masterId = await SettleReviewsAsync(incident, now, cancellationToken);
         await incidents.UpdateAsync(incident, cancellationToken);
 
-        if (lifted.Count > 0)
+        if (annulled.Count > 0)
         {
-            await sanctions.UpdateManyAsync([.. lifted], cancellationToken);
+            await sanctions.UpdateManyAsync([.. annulled], cancellationToken);
         }
 
         logger.LogInformation("Appeal of incident {IncidentId} decided: {Outcome}", incidentId, appealOutcome);

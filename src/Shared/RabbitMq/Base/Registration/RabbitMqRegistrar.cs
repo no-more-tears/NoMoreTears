@@ -20,7 +20,9 @@ namespace NoMoreTears.Shared.RabbitMq.Registration;
 public static class RabbitMqRegistrar
 {
     /// <summary>
-    ///     Number of redeliveries of a failed message before it is moved to the error queue.
+    ///     Number of in-memory retries (<c>UseMessageRetry</c>, exponential 1-30 s) of a failed message before it is
+    ///     moved to the error queue. Every exception is retried, including out-of-order events whose data is not there yet;
+    ///     there is no delayed redelivery.
     /// </summary>
     public const int RetryLimit = 5;
 
@@ -51,8 +53,9 @@ public static class RabbitMqRegistrar
     }
 
     /// <summary>
-    ///     Registers the bus of the host with the consumers and customizations of every module described before,
-    ///     and <see cref="IEventPublisher"/>.
+    ///     Registers the bus of the host with the consumers and customizations of every module described before.
+    ///     Events are published through <see cref="IEventPublisher{TModule}"/> only; a host-wide publisher is not registered,
+    ///     because outside a consumer the scoped publish endpoint would write into the outbox of an arbitrary module context.
     /// </summary>
     /// <param name="configuration">Root configuration (<see cref="RabbitMqOptions.SectionName"/>).</param>
     public static IServiceCollection AddRabbitMq(
@@ -72,9 +75,7 @@ public static class RabbitMqRegistrar
             .Select(descriptor => (RabbitMqModuleBuilder)descriptor.ImplementationInstance!)
             .ToList();
 
-        services
-            .AddMassTransit(cfg => ConfigureBus(cfg, options, modules))
-            .AddScoped<IEventPublisher, EventPublisher>();
+        services.AddMassTransit(cfg => ConfigureBus(cfg, options, modules));
 
         return services;
     }

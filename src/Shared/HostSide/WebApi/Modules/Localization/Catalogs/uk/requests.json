@@ -28,6 +28,7 @@
   "The master has no access to requests of this category.": "Майстер не має доступу до заявок цієї категорії.",
   "A restriction must expire after it is imposed.": "Обмеження має закінчуватися після його накладення.",
   "The restriction is already lifted.": "Обмеження вже знято.",
+  "A no-show cannot be reported after the master marked the request as done.": "Неявку не можна зафіксувати після того, як майстер позначив заявку виконаною.",
 
   // Modules/Requests/Applications.
   "Request '{0}' was not found.": "Заявку '{0}' не знайдено.",
@@ -41,12 +42,16 @@
   "Arrival interval must be 2, 6 or 24 hours.": "Інтервал прибуття має становити 2, 6 або 24 години.",
   "Batch size must be greater than 0.": "Розмір пакета має бути більшим за 0.",
   "Categories are required.": "Потрібно вказати категорії.",
+  "Subject role must be Client or Master.": "Роль сторони має бути «Client» або «Master».",
+  "Restriction kind is required.": "Потрібно вказати тип обмеження.",
+  "Maximum age of an upload must be positive.": "Максимальний вік завантаження має бути додатним.",
 
   // Field names of Requests validators ("{0} is required.").
   "Client id": "Ідентифікатор клієнта",
   "Request id": "Ідентифікатор заявки",
   "Media file id": "Ідентифікатор медіафайлу",
   "Incident id": "Ідентифікатор інциденту",
+  "Subject id": "Ідентифікатор сторони",
   "Restriction id": "Ідентифікатор обмеження",
   "Restriction kind": "Тип обмеження",
   "Description": "Опис",

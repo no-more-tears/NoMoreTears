@@ -74,12 +74,12 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
 
         builder.HasIndex(notification => new { notification.RecipientId, notification.CreatedAt });
 
-        builder.HasIndex(notification => notification.RecipientId)
-            .HasDatabaseName("IX_Notifications_RecipientId_Unread")
+        // Both partial indexes cover the same column, so they must be named: unnamed HasIndex calls on the same
+        // properties configure one and the same index, and the second filter would silently replace the first.
+        builder.HasIndex(notification => notification.RecipientId, "IX_Notifications_RecipientId_Unread")
             .HasFilter($"\"{nameof(NotificationModel.ReadAt)}\" IS NULL AND \"{nameof(NotificationModel.IsDeleted)}\" = false");
 
-        builder.HasIndex(notification => notification.RecipientId)
-            .HasDatabaseName("IX_Notifications_RecipientId_Undelivered")
+        builder.HasIndex(notification => notification.RecipientId, "IX_Notifications_RecipientId_Undelivered")
             .HasFilter($"\"{nameof(NotificationModel.DeliveredAt)}\" IS NULL AND \"{nameof(NotificationModel.IsDeleted)}\" = false");
     }
 

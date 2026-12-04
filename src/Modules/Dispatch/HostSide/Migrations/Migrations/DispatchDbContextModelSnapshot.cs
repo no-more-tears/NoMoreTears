@@ -372,7 +372,10 @@ namespace NoMoreTears.Modules.Dispatch.HostSide.Migrations.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("IsAvailable");
+                    b.HasIndex("_categoryIds")
+                        .HasDatabaseName("IX_Masters_CategoryIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("_categoryIds"), "gin");
 
                     b.ToTable("Masters", "dispatch");
                 });
@@ -673,6 +676,8 @@ namespace NoMoreTears.Modules.Dispatch.HostSide.Migrations.Migrations
 
                             b1.HasKey("MasterId", "RequestId");
 
+                            b1.HasIndex("RequestId");
+
                             b1.ToTable("MasterActiveAssignments", "dispatch");
 
                             b1.WithOwner()
@@ -707,6 +712,8 @@ namespace NoMoreTears.Modules.Dispatch.HostSide.Migrations.Migrations
                             b1.HasKey("Id");
 
                             b1.HasIndex("MasterId");
+
+                            b1.HasIndex("RequestId");
 
                             b1.ToTable("MasterFinishedAssignments", "dispatch");
 

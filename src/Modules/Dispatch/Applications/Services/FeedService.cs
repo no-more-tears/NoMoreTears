@@ -42,9 +42,10 @@ public sealed class FeedService(
 
         var offered = await OfferedQuery(masterId, now).ToListAsync(cancellationToken);
 
-        // Masters decides the categories, the zone and the schedule now, not only when the distribution was planned.
+        // Distributions are planned from the category and the zone only; availability, schedule, suspension and
+        // load are checked now, and Masters may also have changed the categories or the zone since planning.
         var visible = offered
-            .Where(distribution => master.IsEligibleFor(distribution.CategoryId, distribution.Location, now))
+            .Where(distribution => master.CanBeOfferedAt(distribution.CategoryId, distribution.Location, policy, now))
             .ToList();
         var used = await policies.GetUsedByAsync(visible, cancellationToken);
 
@@ -64,9 +65,19 @@ public sealed class FeedService(
         CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        var distribution = await OfferedQuery(masterId, now)
-            .FirstOrDefaultAsync(found => found.RequestId == requestId, cancellationToken)
+        var master = await masters.FindForReadingAsync(masterId, cancellationToken)
             ?? throw RepositoryExtensions.RequestNotInFeed(requestId);
+        var effectivePolicy = await policies.GetEffectiveAsync(now, cancellationToken);
+
+        // The same checks as the feed: the request is shown only while the master can take it.
+        var distribution = await OfferedQuery(masterId, now)
+            .FirstOrDefaultAsync(found => found.RequestId == requestId, cancellationToken);
+
+        if (distribution is null
+            || !master.CanBeOfferedAt(distribution.CategoryId, distribution.Location, effectivePolicy, now))
+        {
+            throw RepositoryExtensions.RequestNotInFeed(requestId);
+        }
 
         var policy = await policies.GetForReadingAsync(distribution.PolicyId, cancellationToken);
 

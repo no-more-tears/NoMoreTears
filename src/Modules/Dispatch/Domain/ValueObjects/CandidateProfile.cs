@@ -28,11 +28,6 @@ public sealed record CandidateProfile
     public double ServiceRadiusInKilometers { get; }
 
     /// <summary>
-    ///     Whether the master is below the active requests limit and not cooling down.
-    /// </summary>
-    public bool CanTakeOn { get; }
-
-    /// <summary>
     ///     Whether the master must not be offered requests in wave 1.
     /// </summary>
     public bool IsExcludedFromWaveOne { get; }
@@ -47,7 +42,6 @@ public sealed record CandidateProfile
         Performance performance,
         double distanceInKilometers,
         double serviceRadiusInKilometers,
-        bool canTakeOn,
         bool isExcludedFromWaveOne,
         bool hasScorePenalty)
     {
@@ -55,7 +49,6 @@ public sealed record CandidateProfile
         Performance = performance;
         DistanceInKilometers = distanceInKilometers;
         ServiceRadiusInKilometers = serviceRadiusInKilometers;
-        CanTakeOn = canTakeOn;
         IsExcludedFromWaveOne = isExcludedFromWaveOne;
         HasScorePenalty = hasScorePenalty;
     }
@@ -65,7 +58,6 @@ public sealed record CandidateProfile
         Performance performance,
         double distanceInKilometers,
         double serviceRadiusInKilometers,
-        bool canTakeOn,
         bool isExcludedFromWaveOne,
         bool hasScorePenalty)
     {
@@ -84,7 +76,6 @@ public sealed record CandidateProfile
             performance,
             distanceInKilometers,
             serviceRadiusInKilometers,
-            canTakeOn,
             isExcludedFromWaveOne,
             hasScorePenalty);
     }

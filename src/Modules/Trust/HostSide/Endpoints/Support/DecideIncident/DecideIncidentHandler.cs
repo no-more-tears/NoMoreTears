@@ -11,7 +11,7 @@ public static class DecideIncidentHandler
         [FromServices] ISender sender,
         CancellationToken cancellationToken)
     {
-        var command = new DecideIncidentCommand(currentUserSession.GetRequiredUserId(), incidentId, request.Outcome, request.Justification);
+        var command = new DecideIncidentCommand(currentUserSession.GetRequiredUserId(), currentUserSession.IsAdministrator(), incidentId, request.Outcome, request.Justification);
 
         var response = await sender.Send(command, cancellationToken);
 

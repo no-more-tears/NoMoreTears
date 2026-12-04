@@ -12,6 +12,11 @@ public sealed record CategoryName
     /// </summary>
     public string Value { get; }
 
+    /// <summary>
+    ///     Case-insensitive form of the name used to keep names unique in the catalog.
+    /// </summary>
+    public string NormalizedValue => Value.ToUpperInvariant();
+
     private CategoryName(string value)
     {
         Value = value;

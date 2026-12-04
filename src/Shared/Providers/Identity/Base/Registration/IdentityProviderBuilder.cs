@@ -37,7 +37,7 @@ public sealed class IdentityProviderBuilder
 
     /// <summary>
     ///     Binds every option class from the sub-sections of the given configuration section
-    ///     (<c>Jwt</c>, <c>Sessions</c>, <c>Mfa</c>, <c>UserActionTokens</c>, <c>Passwords</c>, <c>Account</c>).
+    ///     (<c>Jwt</c>, <c>Sessions</c>, <c>Mfa</c>, <c>UserActionTokens</c>, <c>Passwords</c>, <c>Account</c>, <c>Maintenance</c>).
     /// </summary>
     public IdentityProviderBuilder Configure(IConfiguration section)
     {
@@ -51,6 +51,7 @@ public sealed class IdentityProviderBuilder
             services.AddOptions<UserActionTokenOptions>().Bind(section.GetSection(UserActionTokenOptions.SectionName));
             services.AddOptions<PasswordOptions>().Bind(section.GetSection(PasswordOptions.SectionName));
             services.AddOptions<AccountOptions>().Bind(section.GetSection(AccountOptions.SectionName));
+            services.AddOptions<MaintenanceOptions>().Bind(section.GetSection(MaintenanceOptions.SectionName));
         });
     }
 

@@ -49,5 +49,8 @@ public sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
         builder.HasIndex(review => new { review.MasterId, review.Status });
         builder.HasIndex(review => new { review.ClientId, review.MasterId });
         builder.HasIndex(review => review.IncidentId);
+
+        // The platform average rating C over the reliability period.
+        builder.HasIndex(review => new { review.Status, review.CreatedAt });
     }
 }

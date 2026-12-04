@@ -1,4 +1,5 @@
-﻿using NoMoreTears.Modules.Trust.Contracts.Responses;
+﻿using NoMoreTears.Modules.Trust.Applications.Services.Results;
+using NoMoreTears.Modules.Trust.Contracts.Responses;
 using NoMoreTears.Shared.Common.Pagination;
 
 namespace NoMoreTears.Modules.Trust.Applications.Services.Abstractions;
@@ -65,9 +66,9 @@ public interface IMeasureService
         CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Escalates measures not reviewed in time and expires measures that reached their end.
+    ///     Escalates measures not reviewed in time and expires measures that reached their end. The expired ones are returned to be published.
     /// </summary>
-    Task<int> ProcessDueAsync(
+    Task<MeasureProcessingResult> ProcessDueAsync(
         int batchSize,
         CancellationToken cancellationToken);
 }

@@ -27,6 +27,7 @@ public static class HostRegistrar
             .Validate(options => options.IncidentInterval > TimeSpan.Zero
                 && options.MeasureInterval > TimeSpan.Zero
                 && options.ReputationInterval > TimeSpan.Zero
+                && options.UploadCleanupInterval > TimeSpan.Zero
                 && options.BatchSize > 0, "Intervals and the batch size of the jobs must be positive.")
             .ValidateOnStart();
 
@@ -41,7 +42,8 @@ public static class HostRegistrar
         services
             .AddHostedService<IncidentClosingJob>()
             .AddHostedService<MeasureReviewJob>()
-            .AddHostedService<ReputationRecalculationJob>();
+            .AddHostedService<ReputationRecalculationJob>()
+            .AddHostedService<EvidenceCleanupJob>();
 
         return services;
     }

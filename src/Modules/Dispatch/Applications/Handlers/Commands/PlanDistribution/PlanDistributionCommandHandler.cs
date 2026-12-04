@@ -8,7 +8,7 @@ public sealed class PlanDistributionCommandHandler(
         PlanDistributionCommand request,
         CancellationToken cancellationToken)
     {
-        var response = await distributionService.PlanAsync(
+        var offer = await distributionService.PlanAsync(
             request.RequestId,
             request.PublicationNumber,
             request.CategoryId,
@@ -18,6 +18,6 @@ public sealed class PlanDistributionCommandHandler(
             request.AcceptanceDeadline,
             cancellationToken);
 
-        await eventPublisher.PublishOfferedAsync(response, cancellationToken);
+        await eventPublisher.PublishOfferedAsync(offer, cancellationToken);
     }
 }

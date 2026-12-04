@@ -17,10 +17,13 @@ public interface IRestrictionService
         CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Lifts a restriction; returns <c>false</c> when it is unknown or already lifted.
+    ///     Lifts a restriction; returns <c>false</c> when it is already lifted. A lifting that arrives before
+    ///     the restriction is recorded as a lifted restriction, so the late restriction is ignored.
     /// </summary>
     Task<bool> LiftAsync(
         Guid restrictionId,
+        Guid clientId,
+        string kind,
         DateTimeOffset liftedAt,
         CancellationToken cancellationToken);
 }

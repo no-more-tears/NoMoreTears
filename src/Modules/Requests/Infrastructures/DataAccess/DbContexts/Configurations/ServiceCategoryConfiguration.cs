@@ -17,6 +17,7 @@ public sealed class ServiceCategoryConfiguration : IEntityTypeConfiguration<Serv
         builder.ToTable("ServiceCategories");
 
         builder.ConfigureAuditableEntity<ServiceCategory, Guid>();
+        builder.UseOptimisticConcurrency();
 
         builder.Property(category => category.Name)
             .HasMaxLength(RequestRules.MaxCategoryNameLength)
@@ -24,5 +25,6 @@ public sealed class ServiceCategoryConfiguration : IEntityTypeConfiguration<Serv
 
         builder.Property(category => category.IsActive).IsRequired();
         builder.Property(category => category.SnapshotAt).IsRequired();
+        builder.Property(category => category.NameChangedAt);
     }
 }

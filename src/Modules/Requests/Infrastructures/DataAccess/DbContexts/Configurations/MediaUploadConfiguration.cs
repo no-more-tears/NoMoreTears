@@ -52,5 +52,8 @@ public sealed class MediaUploadConfiguration : IEntityTypeConfiguration<MediaUpl
         builder.Property(upload => upload.ProcessedAt);
 
         builder.HasIndex(upload => new { upload.RequestId, upload.Status });
+
+        // Scan of uploads stuck in the check by the background job.
+        builder.HasIndex(upload => new { upload.Status, upload.CreatedAt });
     }
 }

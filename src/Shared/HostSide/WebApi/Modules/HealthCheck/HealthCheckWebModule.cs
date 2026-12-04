@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging;
 using NoMoreTears.Shared.HostSide.WebApi.Modules.Base;
 using NoMoreTears.Shared.HostSide.WebApi.Modules.HealthCheck.Configuration;
 using NoMoreTears.Shared.HostSide.WebApi.Modules.HealthCheck.Contributors;
@@ -103,6 +104,17 @@ public sealed class HealthCheckWebModule : IWebModule
 
     private async Task WriteResponseAsync(HttpContext context, HealthReport report)
     {
+        // The endpoint is public: failure details (host names, connection errors) go to the log, not to the response.
+        var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger<HealthCheckWebModule>();
+
+        foreach (var (name, entry) in report.Entries)
+        {
+            if (entry.Status is not HealthStatus.Healthy)
+            {
+                logger.LogWarning(entry.Exception, "Health check {HealthCheckName} reported {HealthStatus}: {Description}", name, entry.Status, entry.Description);
+            }
+        }
+
         context.Response.ContentType = MediaTypeNames.Application.Json;
 
         var response = new
@@ -116,8 +128,7 @@ public sealed class HealthCheckWebModule : IWebModule
                 status = entry.Value.Status.ToString(),
                 description = entry.Value.Description,
                 duration = entry.Value.Duration.ToString("c"),
-                tags = entry.Value.Tags,
-                error = entry.Value.Exception?.Message
+                tags = entry.Value.Tags
             }),
             totalDuration = report.TotalDuration.ToString("c")
         };

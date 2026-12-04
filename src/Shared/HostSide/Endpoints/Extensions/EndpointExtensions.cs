@@ -1,41 +1,26 @@
 ﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using NoMoreTears.Shared.HostSide.RateLimit;
-using NoMoreTears.Shared.HostSide.RateLimit.Abstractions;
-using NoMoreTears.Shared.HostSide.RateLimit.Configuration;
-using NoMoreTears.Shared.HostSide.RateLimit.Models;
-using StackExchange.Redis;
+using NoMoreTears.Shared.HostSide.Endpoints.TrafficControl;
 
 namespace NoMoreTears.Shared.HostSide.Endpoints.Extensions;
 
 /// <summary>
 ///     Extensions for endpoint configuration.
 /// </summary>
+/// <remarks>
+///     The limits are endpoint metadata (<see cref="TrafficPolicy"/>) checked by the middleware added with
+///     <see cref="UseTrafficLimits"/>, before the request body is read and bound. If a host does not add the middleware,
+///     an endpoint filter checks the same policy, so a limit is never silently skipped; it then runs after binding.
+/// </remarks>
 public static class EndpointExtensions
 {
-    private const string TooManyRequestsType = "https://datatracker.ietf.org/doc/html/rfc6585#section-4";
-
     /// <summary>
-    ///     Applies the global <see cref="RateLimitOptions"/> rate limiter to an endpoint or a route group.
+    ///     Applies the global <see cref="RateLimit.Configuration.RateLimitOptions"/> rate limiter to an endpoint or a route group.
     ///     The client has a single budget shared by all endpoints it is applied to.
     /// </summary>
     public static TBuilder WithRateLimit<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder =>
-        builder.AddEndpointFilterFactory((factoryContext, next) =>
-        {
-            var services = factoryContext.ApplicationServices;
-
-            return CreateRateLimitFilter(
-                services.GetRequiredService<IRateLimiter>(),
-                services.GetRequiredService<IOptions<RateLimitOptions>>().Value,
-                services.GetRequiredService<TimeProvider>(),
-                RateLimitKeyProvider.ForClient,
-                next);
-        });
+        builder.WithTrafficPolicy(TrafficPolicy.GlobalRateLimit());
 
     /// <summary>
     ///     Applies a per-endpoint rate limiter on top of the global one.
@@ -50,47 +35,16 @@ public static class EndpointExtensions
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxRequests);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(windowSeconds);
 
-        return builder.AddEndpointFilterFactory((factoryContext, next) =>
-        {
-            var services = factoryContext.ApplicationServices;
-            var timeProvider = services.GetRequiredService<TimeProvider>();
-            var globalOptions = services.GetRequiredService<IOptions<RateLimitOptions>>().Value;
-
-            var options = new RateLimitOptions
-            {
-                MaxRequests = maxRequests,
-                WindowSizeInSeconds = windowSeconds,
-                StatusCode = globalOptions.StatusCode,
-                AddRateLimitHeaders = globalOptions.AddRateLimitHeaders,
-                FailOpen = globalOptions.FailOpen
-            };
-
-            var limiter = new SlidingWindowRateLimiter(
-                services.GetRequiredService<IConnectionMultiplexer>(),
-                timeProvider,
-                Options.Create(options),
-                services.GetRequiredService<ILogger<SlidingWindowRateLimiter>>());
-
-            return CreateRateLimitFilter(limiter, options, timeProvider, RateLimitKeyProvider.ForEndpoint, next);
-        });
+        return builder.WithTrafficPolicy(TrafficPolicy.EndpointRateLimit(maxRequests, windowSeconds));
     }
 
     /// <summary>
-    ///     Applies the global <see cref="ThrottleOptions"/> throttler to an endpoint or a route group.
+    ///     Applies the global <see cref="RateLimit.Configuration.ThrottleOptions"/> throttler to an endpoint or a route group.
     ///     The client has a single bucket shared by all endpoints it is applied to.
     /// </summary>
     public static TBuilder WithThrottle<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder =>
-        builder.AddEndpointFilterFactory((factoryContext, next) =>
-        {
-            var services = factoryContext.ApplicationServices;
-
-            return CreateThrottleFilter(
-                services.GetRequiredService<IThrottler>(),
-                services.GetRequiredService<IOptions<ThrottleOptions>>().Value,
-                RateLimitKeyProvider.ForClient,
-                next);
-        });
+        builder.WithTrafficPolicy(TrafficPolicy.GlobalThrottle());
 
     /// <summary>
     ///     Applies a per-endpoint throttler on top of the global one.
@@ -105,121 +59,41 @@ public static class EndpointExtensions
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requestsPerSecond);
         ArgumentOutOfRangeException.ThrowIfLessThan(requestsPerSecond * burstSeconds, 1.0, nameof(burstSeconds));
 
-        return builder.AddEndpointFilterFactory((factoryContext, next) =>
-        {
-            var services = factoryContext.ApplicationServices;
-            var globalOptions = services.GetRequiredService<IOptions<ThrottleOptions>>().Value;
-
-            var options = new ThrottleOptions
-            {
-                RequestsPerSecond = requestsPerSecond,
-                BurstSeconds = burstSeconds,
-                StatusCode = globalOptions.StatusCode,
-                AddRetryAfterHeader = globalOptions.AddRetryAfterHeader,
-                FailOpen = globalOptions.FailOpen
-            };
-
-            var throttler = new TokenBucketThrottler(
-                services.GetRequiredService<IConnectionMultiplexer>(),
-                services.GetRequiredService<TimeProvider>(),
-                Options.Create(options),
-                services.GetRequiredService<ILogger<TokenBucketThrottler>>());
-
-            return CreateThrottleFilter(throttler, options, RateLimitKeyProvider.ForEndpoint, next);
-        });
+        return builder.WithTrafficPolicy(TrafficPolicy.EndpointThrottle(requestsPerSecond, burstSeconds));
     }
 
     /// <summary>
-    ///     The rejection is returned as a result instead of an exception,
-    ///     because the exception handler clears the response headers.
+    ///     Checks the rate limits and throttles of the matched endpoint before the endpoint runs.
+    ///     Call it after <c>UseAuthentication</c>/<c>UseAuthorization</c> and before the endpoints are executed.
     /// </summary>
-    private static EndpointFilterDelegate CreateRateLimitFilter(
-        IRateLimiter limiter,
-        RateLimitOptions options,
-        TimeProvider timeProvider,
-        Func<HttpContext, string> keySelector,
-        EndpointFilterDelegate next) =>
-        async context =>
-        {
-            var httpContext = context.HttpContext;
-
-            var key = keySelector(httpContext);
-            var decision = await limiter.CheckAsync(key, httpContext.RequestAborted);
-
-            if (options.AddRateLimitHeaders)
-            {
-                ApplyRateLimitHeaders(httpContext, decision);
-            }
-
-            if (decision.IsAllowed)
-            {
-                return await next(context);
-            }
-
-            var retryAfterSeconds = GetRetryAfterSeconds(decision, timeProvider);
-
-            if (options.AddRateLimitHeaders)
-            {
-                ApplyRetryAfterHeader(httpContext, retryAfterSeconds);
-            }
-
-            return BuildRejection(options.StatusCode, BuildRateLimitMessage(retryAfterSeconds));
-        };
-
-    private static EndpointFilterDelegate CreateThrottleFilter(
-        IThrottler throttler,
-        ThrottleOptions options,
-        Func<HttpContext, string> keySelector,
-        EndpointFilterDelegate next) =>
-        async context =>
-        {
-            var httpContext = context.HttpContext;
-
-            var key = keySelector(httpContext);
-            var waitSeconds = await throttler.TryConsumeAsync(key, httpContext.RequestAborted);
-
-            if (!waitSeconds.HasValue)
-            {
-                return await next(context);
-            }
-
-            if (options.AddRetryAfterHeader)
-            {
-                ApplyRetryAfterHeader(httpContext, waitSeconds.Value);
-            }
-
-            return BuildRejection(options.StatusCode, BuildThrottleMessage(waitSeconds.Value));
-        };
-
-    private static void ApplyRateLimitHeaders(
-        HttpContext httpContext,
-        RateLimitDecision decision)
+    public static IApplicationBuilder UseTrafficLimits(this IApplicationBuilder app)
     {
-        httpContext.Response.Headers["X-RateLimit-Limit"] = decision.MaxRequests.ToString();
-        httpContext.Response.Headers["X-RateLimit-Remaining"] = decision.Remaining.ToString();
-        httpContext.Response.Headers["X-RateLimit-Reset"] = decision.ResetsAt.ToUnixTimeSeconds().ToString();
+        ArgumentNullException.ThrowIfNull(app);
+        return app.UseMiddleware<TrafficLimitMiddleware>();
     }
 
-    private static void ApplyRetryAfterHeader(
-        HttpContext httpContext,
-        double waitSeconds) =>
-        httpContext.Response.Headers["Retry-After"] = Math.Ceiling(waitSeconds).ToString();
+    private static TBuilder WithTrafficPolicy<TBuilder>(
+        this TBuilder builder,
+        TrafficPolicy policy)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.WithMetadata(policy);
 
-    private static int GetRetryAfterSeconds(
-        RateLimitDecision decision,
-        TimeProvider timeProvider) =>
-        Math.Max(1, (int)Math.Ceiling((decision.ResetsAt - timeProvider.GetUtcNow()).TotalSeconds));
+        // Fallback for hosts without the middleware: the same policy is checked by the endpoint filter.
+        return builder.AddEndpointFilterFactory((factoryContext, next) =>
+        {
+            var evaluator = new TrafficPolicyEvaluator(factoryContext.ApplicationServices);
 
-    private static IResult BuildRejection(int statusCode, string detail) =>
-        Results.Problem(
-            detail: detail,
-            statusCode: statusCode,
-            title: ReasonPhrases.GetReasonPhrase(statusCode),
-            type: statusCode == StatusCodes.Status429TooManyRequests ? TooManyRequestsType : null);
+            return async context =>
+            {
+                if (context.HttpContext.Items.ContainsKey(TrafficLimitMiddleware.EvaluatedKey))
+                {
+                    return await next(context);
+                }
 
-    private static string BuildRateLimitMessage(double retryAfterSeconds) =>
-        $"You have exceeded the allowed number of requests. Please try again in {retryAfterSeconds} seconds.";
-
-    private static string BuildThrottleMessage(double retryAfterSeconds) =>
-        $"You are sending requests too fast. Please try again in {retryAfterSeconds} seconds.";
+                var rejection = await evaluator.EvaluateAsync(context.HttpContext, policy);
+                return rejection ?? await next(context);
+            };
+        });
+    }
 }

@@ -19,7 +19,7 @@ namespace NoMoreTears.Modules.Requests.HostSide.Migrations.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("requests")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -226,11 +226,45 @@ namespace NoMoreTears.Modules.Requests.HostSide.Migrations.Migrations
                     b.Property<DateTimeOffset?>("LiftedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ClientId", "LiftedAt");
 
                     b.ToTable("ClientRestrictions", "requests");
+                });
+
+            modelBuilder.Entity("NoMoreTears.Modules.Requests.Domain.Aggregates.ClosedIncident", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("LastUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ClosedIncidents", "requests");
                 });
 
             modelBuilder.Entity("NoMoreTears.Modules.Requests.Domain.Aggregates.MasterAccess", b =>
@@ -255,6 +289,12 @@ namespace NoMoreTears.Modules.Requests.HostSide.Migrations.Migrations
 
                     b.Property<DateTimeOffset?>("SuspendedUntil")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.PrimitiveCollection<List<Guid>>("_acceptableCategoryIds")
                         .IsRequired()
@@ -331,6 +371,8 @@ namespace NoMoreTears.Modules.Requests.HostSide.Migrations.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("RequestId", "Status");
+
+                    b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("MediaUploads", "requests");
                 });
@@ -439,8 +481,17 @@ namespace NoMoreTears.Modules.Requests.HostSide.Migrations.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<DateTimeOffset?>("NameChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("SnapshotAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 

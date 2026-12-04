@@ -14,6 +14,6 @@ public static class GetRequestMediaFileHandler
 
         var response = await sender.Send(command, cancellationToken);
 
-        return Results.Stream(response.Content, response.ContentType);
+        return Results.File(response.Content, response.ContentType, response.FileName);
     }
 }

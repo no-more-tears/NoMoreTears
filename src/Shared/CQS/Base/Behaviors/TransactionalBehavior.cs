@@ -81,9 +81,19 @@ public sealed class TransactionalBehavior<TRequest, TResponse>(
         CancellationToken cancellationToken)
     {
         var executionStrategy = transactionalScope.CreateExecutionStrategy();
+        var attempt = 0;
 
         return await executionStrategy.ExecuteAsync(async () =>
         {
+            // The retrying strategy re-runs the whole command after a transient failure. Changes of the rolled back
+            // attempt are still tracked (saved ones as Unchanged, outbox messages as Added), so they are dropped and
+            // the command starts from the database state again. The first attempt keeps entities tracked before it
+            // (for example by authorization handlers).
+            if (attempt++ > 0)
+            {
+                transactionalScope.ClearTrackedChanges();
+            }
+
             await using var transaction = await transactionalScope.BeginTransactionAsync(cancellationToken);
 
             try

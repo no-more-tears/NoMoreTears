@@ -15,7 +15,11 @@ public static class HostPipelineRegistrar
                 .UseAuthorization();
 
             application.MapHealthChecks("/health");
-            application.MapHub<Hubs.NotificationsHub>(Contracts.Constants.NotificationHub.Route);
+            // The session is checked only when the connection is authenticated, so a connection must not outlive
+            // its access token: the client reconnects with a fresh token, and a revoked session cannot reconnect.
+            application.MapHub<Hubs.NotificationsHub>(
+                Contracts.Constants.NotificationHub.Route,
+                hub => hub.CloseOnAuthenticationExpiration = true);
 
             return application;
         }

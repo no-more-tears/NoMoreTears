@@ -29,9 +29,12 @@ public static class ResponseMappings
             master.VerifiedAt,
             master.RevokedAt,
             master.ReverificationAllowedFrom,
-            master.VerificationHold is null
-                ? null
-                : new VerificationHoldResponse(master.VerificationHold.Reason.Value, master.VerificationHold.PlacedAt),
+            master.VerificationHolds
+                .OrderByDescending(hold => hold.PlacedAt)
+                .ThenByDescending(hold => hold.Id)
+                .Select(hold => hold.ToResponse())
+                .FirstOrDefault(),
+            [.. master.VerificationHolds.OrderBy(hold => hold.PlacedAt).ThenBy(hold => hold.Id).Select(hold => hold.ToResponse())],
             master.ServiceArea.ToResponse(),
             master.ServiceAreaStatus.ToString(),
             master.ServiceAreaReview?.ToResponse(),
@@ -55,6 +58,9 @@ public static class ResponseMappings
 
     public static SanctionResponse ToResponse(this Sanction sanction, DateTimeOffset now) =>
         new(sanction.Id, sanction.Kind.ToString(), sanction.ImposedAt, sanction.ExpiresAt, sanction.LiftedAt, sanction.IsActiveAt(now));
+
+    public static VerificationHoldResponse ToResponse(this VerificationHold hold) =>
+        new(hold.MeasureId, hold.Reason.Value, hold.PlacedAt);
 
     public static ReviewResponse ToResponse(this ReviewDecision review) =>
         new(review.ReviewerId, review.ReviewedAt, review.Reason?.Value);

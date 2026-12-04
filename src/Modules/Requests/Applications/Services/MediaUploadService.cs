@@ -34,6 +34,8 @@ public sealed class MediaUploadService(
     TimeProvider timeProvider,
     ILogger<MediaUploadService> logger) : IMediaUploadService
 {
+    private const string StaleUploadReason = "The check of the file took too long, upload it again.";
+
     private readonly RequestsStorageOptions _storage = storageOptions.Value;
 
     /// <inheritdoc />
@@ -47,6 +49,12 @@ public sealed class MediaUploadService(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
+
+        // A retried attempt of the unit of work receives the stream already read by the previous attempt.
+        if (content.CanSeek)
+        {
+            content.Position = 0;
+        }
 
         var request = await requests.GetOwnedForReadingAsync(clientId, requestId, cancellationToken);
 
@@ -127,20 +135,21 @@ public sealed class MediaUploadService(
 
         if (rejection is not null)
         {
-            return await FailAsync(upload, rejection, now, stagingFile, cancellationToken);
+            return await FailAsync(upload, rejection, now, [stagingFile], cancellationToken);
         }
 
         // A discarded draft is hidden by the soft delete filter.
         var request = await requests.FindTrackedAsync(upload.RequestId, cancellationToken);
 
+        // From here on a previous attempt of the check may have already written the photo to the media bucket.
+        var mediaFile = new StoredFileResponse(_storage.MediaBucket, MediaKeyOf(upload));
+
         if (request is null)
         {
-            return await FailAsync(upload, "The request is no longer available.", now, stagingFile, cancellationToken);
+            return await FailAsync(upload, "The request is no longer available.", now, [stagingFile, mediaFile], cancellationToken);
         }
 
-        var key = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{upload.RequestId:N}/{upload.Id:N}{FileSignatures.ExtensionFor(upload.ContentType)}");
+        var key = mediaFile.Key;
         Guid mediaFileId;
 
         try
@@ -150,7 +159,7 @@ public sealed class MediaUploadService(
         catch (DomainException ex)
         {
             // For example, the request was published or reached the photo limit while the photo waited for the check.
-            return await FailAsync(upload, ex.Message, now, stagingFile, cancellationToken);
+            return await FailAsync(upload, ex.Message, now, [stagingFile, mediaFile], cancellationToken);
         }
 
         content!.Position = 0;
@@ -162,6 +171,55 @@ public sealed class MediaUploadService(
 
         logger.LogInformation("Upload {UploadId} for request {RequestId} accepted", upload.Id, upload.RequestId);
         return new MediaUploadProcessingResult(upload.ToResponse(), upload.ClientId, request.ToResponse(), [stagingFile]);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MediaUploadProcessingResult>> FailStaleAsync(
+        TimeSpan maxAge,
+        int batchSize,
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxAge, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
+
+        await uploads.LockAsync(AdvisoryLocks.StaleUploadsJob, cancellationToken);
+
+        var now = timeProvider.GetUtcNow();
+        var threshold = now - maxAge;
+        var stale = await uploads
+            .AsQueryable()
+            .Where(upload => upload.Status == UploadStatus.Pending && upload.CreatedAt <= threshold)
+            .OrderBy(upload => upload.CreatedAt)
+            .Take(batchSize)
+            .ToListAsync(cancellationToken);
+
+        if (stale.Count == 0)
+        {
+            return [];
+        }
+
+        var reason = Reason.Of(StaleUploadReason);
+        var results = new List<MediaUploadProcessingResult>(stale.Count);
+
+        foreach (var upload in stale)
+        {
+            upload.Fail(reason, now);
+
+            // The check may have stopped after the photo was written to the media bucket.
+            results.Add(new MediaUploadProcessingResult(
+                upload.ToResponse(),
+                upload.ClientId,
+                null,
+                [
+                    new StoredFileResponse(_storage.StagingBucket, upload.StagingKey),
+                    new StoredFileResponse(_storage.MediaBucket, MediaKeyOf(upload))
+                ]));
+        }
+
+        await uploads.UpdateManyAsync([.. stale], cancellationToken);
+
+        logger.LogInformation("{Count} uploads rejected after waiting for the check too long", stale.Count);
+        return results;
     }
 
     /// <inheritdoc />
@@ -274,13 +332,19 @@ public sealed class MediaUploadService(
         MediaUpload upload,
         string reason,
         DateTimeOffset now,
-        StoredFileResponse stagingFile,
+        IReadOnlyList<StoredFileResponse> obsoleteFiles,
         CancellationToken cancellationToken)
     {
         upload.Fail(Reason.Of(reason), now);
         await uploads.UpdateAsync(upload, cancellationToken);
 
         logger.LogInformation("Upload {UploadId} for request {RequestId} rejected", upload.Id, upload.RequestId);
-        return new MediaUploadProcessingResult(upload.ToResponse(), upload.ClientId, null, [stagingFile]);
+        return new MediaUploadProcessingResult(upload.ToResponse(), upload.ClientId, null, obsoleteFiles);
     }
+
+    // The key is derived from the upload, so every attempt of the check writes the same object.
+    private static string MediaKeyOf(MediaUpload upload) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"{upload.RequestId:N}/{upload.Id:N}{FileSignatures.ExtensionFor(upload.ContentType)}");
 }

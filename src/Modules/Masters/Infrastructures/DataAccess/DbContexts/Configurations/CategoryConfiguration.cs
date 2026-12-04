@@ -26,6 +26,10 @@ public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
             .HasMaxLength(MasterRules.MaxCategoryNameLength)
             .IsRequired();
 
+        builder.Property(category => category.NormalizedName)
+            .HasMaxLength(MasterRules.MaxCategoryNameLength)
+            .IsRequired();
+
         builder.Property(category => category.Description)
             .HasConversion(
                 description => description!.Value,
@@ -39,7 +43,8 @@ public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
 
         builder.Ignore(category => category.IsActive);
 
-        builder.HasIndex(category => category.Name)
+        // Names are unique regardless of case among categories that were not deleted.
+        builder.HasIndex(category => category.NormalizedName)
             .IsUnique()
             .HasFilter($"\"{nameof(Category.IsDeleted)}\" = false");
 

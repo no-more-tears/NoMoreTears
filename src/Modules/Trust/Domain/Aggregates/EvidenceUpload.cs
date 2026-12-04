@@ -84,7 +84,8 @@ public sealed class EvidenceUpload : AuditableEntity<Guid>
             throw new InvalidIdentifierException(nameof(incidentId));
         }
 
-        if (userId != OwnerId || IsAttached)
+        // An expired upload is deleted by the cleanup job, so it cannot be attached any more.
+        if (userId != OwnerId || IsAttached || attachedAt > CreatedAt + TrustRules.EvidenceUploadAttachPeriod)
         {
             throw new EvidenceUploadNotAvailableException(Id);
         }

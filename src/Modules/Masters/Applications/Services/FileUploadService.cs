@@ -9,6 +9,7 @@ using NoMoreTears.Modules.Masters.Applications.Services.Files;
 using NoMoreTears.Modules.Masters.Applications.Services.Mappings;
 using NoMoreTears.Modules.Masters.Applications.Services.Results;
 using NoMoreTears.Modules.Masters.Contracts.Responses;
+using NoMoreTears.Modules.Masters.Domain;
 using NoMoreTears.Modules.Masters.Domain.Aggregates;
 using NoMoreTears.Modules.Masters.Domain.Enums;
 using NoMoreTears.Modules.Masters.Domain.Exceptions;
@@ -57,7 +58,7 @@ public sealed class FileUploadService(
         long sizeInBytes,
         CancellationToken cancellationToken)
     {
-        if (!Enum.TryParse<DocumentKind>(kind, ignoreCase: true, out var documentKind))
+        if (!EnumNames.TryParse<DocumentKind>(kind, out var documentKind))
         {
             throw new BadRequestException($"Document kind '{kind}' is unknown.");
         }
@@ -140,6 +141,32 @@ public sealed class FileUploadService(
     }
 
     /// <inheritdoc />
+    public async Task<UploadProcessingResult?> AbandonAsync(
+        Guid uploadId,
+        CancellationToken cancellationToken)
+    {
+        var upload = await uploads
+            .AsQueryable()
+            .FirstOrDefaultAsync(found => found.Id == uploadId, cancellationToken);
+
+        if (upload is null || upload.Status is not UploadStatus.Pending)
+        {
+            return null;
+        }
+
+        // A failed attempt may have copied the file before its transaction was rolled back; only a completed
+        // upload refers to that key, so it is safe to remove it.
+        var (bucket, key) = PermanentLocationOf(upload);
+        StoredFileResponse[] files = [new(_storage.StagingBucket, upload.StagingKey), new(bucket, key)];
+
+        upload.Fail(Reason.Of("The file could not be processed, upload it again."), timeProvider.GetUtcNow());
+        await uploads.UpdateAsync(upload, cancellationToken);
+
+        logger.LogWarning("Upload {UploadId} of master {MasterId} abandoned after failed checks", upload.Id, upload.MasterId);
+        return new UploadProcessingResult(upload.ToResponse(), upload.MasterId, null, files);
+    }
+
+    /// <inheritdoc />
     public async Task<FileContentResponse> OpenAvatarAsync(
         Guid masterId,
         CancellationToken cancellationToken)
@@ -206,6 +233,12 @@ public sealed class FileUploadService(
     {
         ArgumentNullException.ThrowIfNull(content);
 
+        // A retried attempt of the unit of work reads the file again from the start.
+        if (content.CanSeek)
+        {
+            content.Position = 0;
+        }
+
         var master = await masters.GetRequiredAsync(masterId, cancellationToken);
 
         // Early feedback; the rule is checked again by the domain when the file is attached.
@@ -213,6 +246,8 @@ public sealed class FileUploadService(
         {
             throw new MasterCategoryNotFoundException(chosenCategoryId);
         }
+
+        await EnsureUploadLimitsAsync(master, purpose, cancellationToken);
 
         var uploadId = Guid.CreateVersion7();
         var upload = FileUpload.Create(
@@ -231,6 +266,32 @@ public sealed class FileUploadService(
 
         logger.LogInformation("Upload {UploadId} of master {MasterId} staged for the check", uploadId, masterId);
         return new StagedUpload(upload.ToResponse(), masterId);
+    }
+
+    private async Task EnsureUploadLimitsAsync(
+        Master master,
+        UploadPurpose purpose,
+        CancellationToken cancellationToken)
+    {
+        var pendingPurposes = await uploads
+            .AsQueryable()
+            .Where(upload => upload.MasterId == master.Id && upload.Status == UploadStatus.Pending)
+            .Select(upload => upload.Purpose)
+            .ToListAsync(cancellationToken);
+
+        if (pendingPurposes.Count >= MasterRules.MaxPendingUploadsPerMaster)
+        {
+            throw new InvalidFileUploadException(
+                $"At most {MasterRules.MaxPendingUploadsPerMaster} files can wait for the check at the same time.");
+        }
+
+        // Early feedback; the domain checks the limit again when the document is attached.
+        if (purpose is not UploadPurpose.Avatar
+            && master.Documents.Count + pendingPurposes.Count(pending => pending is not UploadPurpose.Avatar) >= MasterRules.MaxDocumentsPerMaster)
+        {
+            throw new InvalidDocumentException(
+                $"A master profile can contain at most {MasterRules.MaxDocumentsPerMaster} documents.");
+        }
     }
 
     private async Task<MemoryStream?> TryDownloadStagedAsync(

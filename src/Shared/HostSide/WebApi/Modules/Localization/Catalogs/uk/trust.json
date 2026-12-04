@@ -34,6 +34,9 @@
   "A decision can be made only after evidence collection ends at {0}.": "Рішення можна ухвалити лише після завершення збору доказів о {0}.",
   "Only a party of the incident can perform this action.": "Цю дію може виконати лише учасник інциденту.",
   "An appeal can be submitted until {0}.": "Апеляцію можна подати до {0}.",
+  "Only the arbiter who took the incident into review can decide it.": "Ухвалити рішення може лише арбітр, який узяв інцидент на розгляд.",
+  "An incident is decided by PlatformSupport or PlatformAdministrator.": "Рішення щодо інциденту ухвалює PlatformSupport або PlatformAdministrator.",
+  "Evidence file '{0}' is not available.": "Файл доказів '{0}' недоступний.",
   "The appeal window is open until {0}.": "Строк подання апеляції триває до {0}.",
 
   // Sanctions.
@@ -43,6 +46,7 @@
   "The ladder requires at least step {0}.": "Драбина санкцій вимагає щонайменше кроку {0}.",
   "Sanction '{0}' is not active.": "Санкція '{0}' не діє.",
   "Only PlatformSupport or PlatformAdministrator can lift a sanction.": "Зняти санкцію може лише PlatformSupport або PlatformAdministrator.",
+  "Only PlatformAdministrator can annul a sanction.": "Скасувати санкцію може лише PlatformAdministrator.",
 
   // Temporary measures.
   "Rule '{0}' applies only to a participant with role '{1}'.": "Правило '{0}' застосовується лише до учасника з роллю «{1:t}».",
@@ -59,6 +63,8 @@
   "A review of request '{0}' has already been left.": "Відгук на заявку '{0}' уже залишено.",
   "Only a participant of the request can complain.": "Поскаржитися може лише учасник заявки.",
   "Request '{0}' already has an open incident.": "Заявка '{0}' уже має відкритий інцидент.",
+  "Request '{0}' has no acceptance with the chosen participant.": "Заявка '{0}' не має прийняття з обраним учасником.",
+  "Subject id must name another participant of the request.": "Ідентифікатор сторони має вказувати іншого учасника заявки.",
   "Request '{0}' is unknown to Trust.": "Заявка '{0}' невідома модулю довіри.",
   "Master '{0}' is unknown to Trust.": "Майстер '{0}' невідомий модулю довіри.",
   "Incident '{0}' was not found.": "Інцидент '{0}' не знайдено.",
@@ -71,6 +77,8 @@
   "File is required.": "Потрібно передати файл.",
   "File must not be empty.": "Файл не може бути порожнім.",
   "Content type is required.": "Потрібно вказати тип вмісту.",
+  "The file content does not match its type '{0}'.": "Вміст файлу не відповідає його типу '{0}'.",
+  "At most {0} uploaded files can wait to be attached to a complaint or evidence.": "Очікувати на прикріплення до скарги чи доказів може не більше ніж {0} {0:plural:завантажений файл|завантажені файли|завантажених файлів}.",
   "File index must not be negative.": "Номер файлу не може бути від'ємним.",
   "Party role '{0}' is unknown.": "Роль сторони '{0}' невідома.",
   "Incident kind '{0}' is unknown.": "Тип інциденту '{0}' невідомий.",

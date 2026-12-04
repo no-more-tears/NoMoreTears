@@ -26,7 +26,9 @@ public static class HostRegistrar
             .Bind(configuration.GetSection(RequestJobsOptions.SectionName))
             .Validate(options => options.ExpirationInterval > TimeSpan.Zero
                 && options.CompletionInterval > TimeSpan.Zero
-                && options.BatchSize > 0, "Intervals and the batch size of the jobs must be positive.")
+                && options.StaleUploadInterval > TimeSpan.Zero
+                && options.StaleUploadAge > TimeSpan.Zero
+                && options.BatchSize > 0, "Intervals, the upload age and the batch size of the jobs must be positive.")
             .ValidateOnStart();
 
         services
@@ -39,7 +41,8 @@ public static class HostRegistrar
 
         services
             .AddHostedService<RequestExpirationJob>()
-            .AddHostedService<AutomaticCompletionJob>();
+            .AddHostedService<AutomaticCompletionJob>()
+            .AddHostedService<StaleUploadJob>();
 
         return services;
     }

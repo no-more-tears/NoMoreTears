@@ -14,8 +14,9 @@ public interface IUserAdministrationService
     ///     Replaces the roles of the user.
     /// </summary>
     /// <remarks>
-    ///     Roles are embedded into access tokens, so the change takes effect on the next
-    ///     token refresh at the latest.
+    ///     Roles are embedded into access tokens. When a role is removed, every active session of the user is
+    ///     revoked (<see cref="Contracts.Sessions.SessionRevocationReason.RolesRevoked"/>), so the removed role
+    ///     stops working immediately; added roles appear on the next token refresh.
     /// </remarks>
     Task UpdateRolesAsync(
         Guid userId,
@@ -26,8 +27,9 @@ public interface IUserAdministrationService
     ///     Adds the role to the user and keeps the other roles.
     /// </summary>
     /// <remarks>
-    ///     Idempotent: granting a role the user already has changes nothing. The role appears in access tokens
-    ///     on the next token refresh at the latest.
+    ///     Idempotent: granting a role the user already has changes nothing. Sessions are kept, so the role
+    ///     appears in access tokens only after the next token refresh: clients should refresh once they learn
+    ///     about the grant (for example on the "profile verified" notification) instead of waiting for expiry.
     /// </remarks>
     /// <returns><see langword="true"/> when the role was added; <see langword="false"/> when the user already had it.</returns>
     Task<bool> GrantRoleAsync(

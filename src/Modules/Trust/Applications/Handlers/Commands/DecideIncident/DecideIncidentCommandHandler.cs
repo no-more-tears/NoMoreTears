@@ -8,7 +8,7 @@ public sealed class DecideIncidentCommandHandler(
         DecideIncidentCommand request,
         CancellationToken cancellationToken)
     {
-        var response = await incidentService.DecideAsync(request.ArbiterId, request.IncidentId, request.Outcome, request.Justification, cancellationToken);
+        var response = await incidentService.DecideAsync(request.ArbiterId, request.AsAdministrator, request.IncidentId, request.Outcome, request.Justification, cancellationToken);
 
         await eventPublisher.PublishDecidedAsync(response, cancellationToken);
 

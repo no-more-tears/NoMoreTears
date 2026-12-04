@@ -30,6 +30,15 @@ public interface IMediaUploadService
         Guid uploadId,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Rejects a batch of photos that have waited for the check longer than <paramref name="maxAge"/>,
+    ///     for example because the message of the check was dead-lettered.
+    /// </summary>
+    Task<IReadOnlyList<MediaUploadProcessingResult>> FailStaleAsync(
+        TimeSpan maxAge,
+        int batchSize,
+        CancellationToken cancellationToken);
+
     Task<FileContentResponse> OpenForClientAsync(
         Guid clientId,
         Guid requestId,

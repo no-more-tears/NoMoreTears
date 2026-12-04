@@ -1,4 +1,6 @@
-﻿namespace NoMoreTears.Modules.Dispatch.Applications.Handlers.Events;
+﻿using NoMoreTears.Modules.Dispatch.Applications.Services.Results;
+
+namespace NoMoreTears.Modules.Dispatch.Applications.Handlers.Events;
 
 /// <summary>
 ///     Builds and publishes integration events of the Dispatch module from the state returned by services.
@@ -6,29 +8,22 @@
 internal static class DispatchEvents
 {
     /// <summary>
-    ///     Publishes <see cref="RequestOfferedEvent"/> for the masters of the current wave, when there are any.
+    ///     Announces an opened wave to the masters of the wave who can take the request now.
+    ///     Masters of the wave who cannot take it yet see it in the feed once they can.
     /// </summary>
     public static async Task PublishOfferedAsync(
         this IEventPublisher<IDispatchOutbox> eventPublisher,
-        DistributionResponse? distribution,
+        WaveOffer? offer,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(eventPublisher);
 
-        if (distribution is null)
+        if (offer is null || offer.MasterIds.Count == 0)
         {
             return;
         }
 
-        var masterIds = distribution.Candidates
-            .Where(candidate => candidate.Wave == distribution.CurrentWave)
-            .Select(candidate => candidate.MasterId)
-            .ToList();
-
-        if (masterIds.Count == 0)
-        {
-            return;
-        }
+        var distribution = offer.Distribution;
 
         await eventPublisher.PublishAsync(
             new RequestOfferedEvent(
@@ -36,7 +31,7 @@ internal static class DispatchEvents
                 distribution.RequestId,
                 distribution.CategoryId,
                 distribution.CurrentWave,
-                masterIds,
+                [.. offer.MasterIds],
                 distribution.AcceptanceDeadline,
                 distribution.WaveOpenedAt,
                 distribution.WaveOpenedAt),

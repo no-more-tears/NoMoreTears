@@ -23,6 +23,8 @@ public sealed class TemporaryMeasureLiftedEventConsumer(
             return;
         }
 
-        await sender.Send(new LiftClientRestrictionCommand(message.MeasureId, message.LiftedAt), context.CancellationToken);
+        await sender.Send(
+            new LiftClientRestrictionCommand(message.MeasureId, message.SubjectId, TrustEventFilters.PublicationLimit, message.LiftedAt),
+            context.CancellationToken);
     }
 }

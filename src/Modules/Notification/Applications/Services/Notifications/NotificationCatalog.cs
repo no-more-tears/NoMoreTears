@@ -57,9 +57,12 @@ public static class NotificationCatalog
             [NotificationTypes.RequestExpired] = new(NotificationCategory.Request, NotificationSeverity.Warning, ClientRequestsLink),
             [NotificationTypes.RequestMediaCompleted] = new(NotificationCategory.Request, NotificationSeverity.Success, ClientRequestsLink),
             [NotificationTypes.RequestMediaFailed] = new(NotificationCategory.Request, NotificationSeverity.Warning, ClientRequestsLink),
+            [NotificationTypes.RequestDisputed] = new(NotificationCategory.Dispute, NotificationSeverity.Warning, IncidentsLink),
+            [NotificationTypes.RequestDisputeSettled] = new(NotificationCategory.Dispute, NotificationSeverity.Info, IncidentsLink),
             [NotificationTypes.RequestOffered] = new(NotificationCategory.Request, NotificationSeverity.Info, MasterFeedLink),
             [NotificationTypes.TrustIncidentOpened] = new(NotificationCategory.Dispute, NotificationSeverity.Warning, IncidentsLink),
             [NotificationTypes.TrustIncidentDecided] = new(NotificationCategory.Dispute, NotificationSeverity.Info, IncidentsLink),
+            [NotificationTypes.TrustIncidentAppealDecided] = new(NotificationCategory.Dispute, NotificationSeverity.Info, IncidentsLink),
             [NotificationTypes.TrustSanctionImposed] = new(NotificationCategory.Sanction, NotificationSeverity.Critical, RestrictionsLink),
             [NotificationTypes.TrustMeasureApplied] = new(NotificationCategory.Sanction, NotificationSeverity.Warning, RestrictionsLink)
         }.ToFrozenDictionary(StringComparer.Ordinal);

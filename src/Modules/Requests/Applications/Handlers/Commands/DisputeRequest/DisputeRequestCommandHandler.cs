@@ -8,7 +8,12 @@ public sealed class DisputeRequestCommandHandler(
         DisputeRequestCommand request,
         CancellationToken cancellationToken)
     {
-        var response = await arbitrationService.DisputeAsync(request.RequestId, request.IncidentId, cancellationToken);
+        var response = await arbitrationService.DisputeAsync(
+            request.RequestId,
+            request.IncidentId,
+            request.SubjectId,
+            request.SubjectRole,
+            cancellationToken);
 
         if (response is null)
         {

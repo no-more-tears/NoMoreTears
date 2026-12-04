@@ -40,6 +40,11 @@ public sealed class RequestsDbContext(
     /// </summary>
     public DbSet<ServiceCategory> ServiceCategories => Set<ServiceCategory>();
 
+    /// <summary>
+    ///     Closed incidents of Trust, so that a late opening does not dispute a request.
+    /// </summary>
+    public DbSet<ClosedIncident> ClosedIncidents => Set<ClosedIncident>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -11,7 +11,7 @@ public sealed class PlaceVerificationHoldCommandHandler(
         var master = await verificationService.PlaceHoldAsync(request.MasterId, request.Reason, cancellationToken);
 
         await eventPublisher.PublishAsync(
-            new MasterVerificationHoldPlacedEvent(master.Id, master.VerificationHold!.Reason, MastersEvents.ChangedAt(master)),
+            new MasterVerificationHoldPlacedEvent(master.Id, master.VerificationHolds.First(hold => hold.MeasureId is null).Reason, MastersEvents.ChangedAt(master)),
             cancellationToken);
 
         return master;

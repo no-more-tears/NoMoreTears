@@ -17,7 +17,10 @@ public static class NotificationRules
 
     public const int MaxDataKeyLength = 50;
 
-    public const int MaxDataValueLength = 500;
+    /// <summary>
+    ///     Matches the longest free text of the publishers (reasons of Masters and Requests are up to 1000 characters).
+    /// </summary>
+    public const int MaxDataValueLength = 1000;
 
     public const int MaxTemplateLength = 100;
 

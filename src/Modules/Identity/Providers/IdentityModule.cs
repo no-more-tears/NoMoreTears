@@ -19,7 +19,9 @@ public sealed class IdentityModule : IModule
         services
             .AddIdentityProvider(configuration, identity => identity
                 .UsePostgres(blueprint => blueprint.UseConnectionString(ConnectionStringName))
-                .UseJwtBearer())
+                .UseJwtBearer()
+                // Only the WebApi host purges expired sessions and tokens; the SignalR host reads sessions only.
+                .UseBackgroundCleanup())
             .AddApplications(configuration.GetSection(CommonIdentityRegistrar.SectionName))
             .AddEndpoints()
             .AddMessaging()

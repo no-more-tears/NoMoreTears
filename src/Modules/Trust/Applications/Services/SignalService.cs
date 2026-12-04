@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Buffers.Binary;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NoMoreTears.Modules.Trust.Applications.Services.Abstractions;
@@ -21,6 +22,8 @@ public sealed class SignalService(
     TimeProvider timeProvider,
     ILogger<SignalService> logger) : ISignalService
 {
+    private const string AdvisoryLockSql = "SELECT pg_advisory_xact_lock({0})";
+
     /// <inheritdoc />
     public async Task RecordAcceptedAsync(
         Guid requestId,
@@ -35,6 +38,25 @@ public sealed class SignalService(
 
         if (isKnown)
         {
+            return;
+        }
+
+        // The end of this acceptance came first and started the record at the end: it gets the real acceptance moment
+        // instead of a second record that would stay open forever.
+        var startedByFinish = await records
+            .AsQueryable()
+            .Where(record => record.RequestId == requestId
+                && record.MasterId == masterId
+                && record.Outcome != null
+                && record.AcceptedAt == record.FinishedAt
+                && record.AcceptedAt >= acceptedAt)
+            .OrderBy(record => record.AcceptedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (startedByFinish is not null)
+        {
+            startedByFinish.CorrectAcceptance(acceptedAt, timeProvider.GetUtcNow());
+            await records.UpdateAsync(startedByFinish, cancellationToken);
             return;
         }
 
@@ -229,6 +251,10 @@ public sealed class SignalService(
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        // Concurrent signals about one subject wait for each other, so the check below sees a measure applied meanwhile
+        // and a rule is never applied twice.
+        await measures.ExecuteRawSqlAsync(AdvisoryLockSql, cancellationToken, RuleLockKey(rule, subject));
+
         if (await measures.HasOpenAsync(rule, subject, now, cancellationToken))
         {
             logger.LogInformation("Rule {Rule} already applies to {Role} {UserId}", rule, subject.Role, subject.UserId);
@@ -255,5 +281,16 @@ public sealed class SignalService(
             measure.Id);
 
         return new SignalResult(incident is null ? [] : [incident.ToResponse(now)], [measure.ToResponse(now)]);
+    }
+
+    // Key of the transaction lock of a rule and a subject. A collision only makes unrelated signals wait.
+    private static long RuleLockKey(AutomaticRule rule, Party subject)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        subject.UserId.TryWriteBytes(bytes);
+
+        var userKey = BinaryPrimitives.ReadInt64LittleEndian(bytes) ^ BinaryPrimitives.ReadInt64LittleEndian(bytes[8..]);
+
+        return userKey ^ ((long)rule << 48) ^ ((long)subject.Role << 56);
     }
 }

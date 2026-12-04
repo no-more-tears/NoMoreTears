@@ -1,5 +1,7 @@
-﻿namespace NoMoreTears.Modules.Masters.Applications.Handlers.Commands.PlaceVerificationHold;
+﻿using NoMoreTears.Modules.Masters.Applications.Handlers.Authorization;
+
+namespace NoMoreTears.Modules.Masters.Applications.Handlers.Commands.PlaceVerificationHold;
 
 public sealed record PlaceVerificationHoldCommand(
     Guid MasterId,
-    string Reason) : ICommand<MasterResponse>;
+    string Reason) : ICommand<MasterResponse>, IReviewedMasterRequest;

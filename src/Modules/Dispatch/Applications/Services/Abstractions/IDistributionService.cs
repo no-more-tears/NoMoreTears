@@ -11,9 +11,11 @@ public interface IDistributionService
 {
     /// <summary>
     ///     Plans the distribution of a published or republished request and opens wave 1.
+    ///     Candidates are the masters who can serve the request (category and zone); availability, schedule,
+    ///     suspension and load are checked when the request is announced or shown in the feed.
     ///     Returns <c>null</c> when the publication is already accepted or its deadline has passed.
     /// </summary>
-    Task<DistributionResponse?> PlanAsync(
+    Task<WaveOffer?> PlanAsync(
         Guid requestId,
         int publicationNumber,
         Guid categoryId,
@@ -27,7 +29,7 @@ public interface IDistributionService
     ///     Plans a new distribution of an expired request extended by the client.
     ///     Returns <c>null</c> when Dispatch has never distributed the request.
     /// </summary>
-    Task<DistributionResponse?> PlanExtensionAsync(
+    Task<WaveOffer?> PlanExtensionAsync(
         Guid requestId,
         DateTimeOffset extendedAt,
         DateTimeOffset acceptanceDeadline,
@@ -52,9 +54,10 @@ public interface IDistributionService
         CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Opens the next wave of a batch of distributions whose wave window has passed.
+    ///     Opens the next wave of a batch of distributions whose wave window has passed. A distribution changed
+    ///     concurrently (for example accepted meanwhile) is skipped without undoing the others.
     /// </summary>
-    Task<IReadOnlyList<DistributionResponse>> AdvanceDueWavesAsync(
+    Task<IReadOnlyList<WaveOffer>> AdvanceDueWavesAsync(
         int batchSize,
         CancellationToken cancellationToken);
 

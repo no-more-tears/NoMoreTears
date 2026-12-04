@@ -24,6 +24,24 @@ internal static class RepositoryExtensions
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    // The latest acceptance of the request in which the two users are the client and the master, in either order.
+    public static Task<RequestRecord?> FindLatestOfPairAsync(
+        this IRepository<RequestRecord, Guid> records,
+        Guid requestId,
+        Guid userId,
+        Guid counterpartyId,
+        CancellationToken cancellationToken)
+    {
+        return records
+            .AsQueryable()
+            .Where(record => record.RequestId == requestId
+                && ((record.ClientId == userId && record.MasterId == counterpartyId)
+                    || (record.MasterId == userId && record.ClientId == counterpartyId)))
+            .OrderByDescending(record => record.AcceptedAt)
+            .ThenByDescending(record => record.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public static Task<RequestRecord?> FindOpenAsync(
         this IRepository<RequestRecord, Guid> records,
         Guid requestId,

@@ -10,6 +10,8 @@ namespace NoMoreTears.Modules.Masters.Contracts.Events;
 /// <remarks>
 ///     Restrictions and suspensions end by time without a new event, so <see cref="RestrictedUntil"/> and
 ///     <see cref="SuspendedUntil"/> must be compared with the current moment by the consumer.
+///     <see cref="HasFeedAccess"/> does not account for suspensions with an end date (only for those that last
+///     until lifted), so it does not go stale when such a suspension ends.
 /// </remarks>
 public sealed record MasterAccessUpdatedEvent(
     Guid MasterId,

@@ -36,7 +36,10 @@ public sealed class MasterConfiguration : IEntityTypeConfiguration<Master>
         ConfigureAcceptanceAttempts(builder);
         ConfigureMeasures(builder);
 
-        builder.HasIndex(master => master.IsAvailable);
+        // Candidates are looked up by category with "@categories <@ CategoryIds" (see GetPossibleCandidatesAsync).
+        builder.HasIndex(CategoryIdsField)
+            .HasDatabaseName("IX_Masters_CategoryIds")
+            .HasMethod("gin");
     }
 
     private static void ConfigureFeedAccess(EntityTypeBuilder<Master> builder)
@@ -86,6 +89,9 @@ public sealed class MasterConfiguration : IEntityTypeConfiguration<Master>
 
             assignments.Property(assignment => assignment.RequestId).ValueGeneratedNever();
             assignments.Property(assignment => assignment.AcceptedAt).IsRequired();
+
+            // Whether a publication is already accepted is looked up by the request.
+            assignments.HasIndex(assignment => assignment.RequestId);
         });
 
         builder.Navigation(master => master.ActiveAssignments).UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -111,6 +117,7 @@ public sealed class MasterConfiguration : IEntityTypeConfiguration<Master>
             assignments.Ignore(assignment => assignment.CountsForReliability);
 
             assignments.HasIndex(MasterIdColumn);
+            assignments.HasIndex(assignment => assignment.RequestId);
         });
 
         builder.Navigation(master => master.FinishedAssignments).UsePropertyAccessMode(PropertyAccessMode.Field);

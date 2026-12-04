@@ -41,6 +41,11 @@ public sealed class EvidenceUploadConfiguration : IEntityTypeConfiguration<Evide
 
         builder.Ignore(upload => upload.IsAttached);
 
-        builder.HasIndex(upload => upload.OwnerId);
+        // The limit of unattached uploads of a user and the cleanup of uploads that were never attached.
+        builder.HasIndex(upload => new { upload.OwnerId, upload.CreatedAt }, "IX_EvidenceUploads_OwnerId_CreatedAt_Unattached")
+            .HasFilter("\"IncidentId\" IS NULL");
+
+        builder.HasIndex(upload => upload.CreatedAt, "IX_EvidenceUploads_CreatedAt_Unattached")
+            .HasFilter("\"IncidentId\" IS NULL");
     }
 }

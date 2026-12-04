@@ -15,6 +15,7 @@ public interface IIncidentService
     Task<IncidentResult> SubmitComplaintAsync(
         Guid userId,
         Guid requestId,
+        Guid? subjectId,
         string statement,
         IReadOnlyList<Guid>? fileIds,
         CancellationToken cancellationToken);
@@ -83,17 +84,18 @@ public interface IIncidentService
         CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes the arbitration decision.
+    ///     Makes the arbitration decision: the arbiter who took the incident, or PlatformAdministrator instead of them.
     /// </summary>
     Task<IncidentResponse> DecideAsync(
         Guid arbiterId,
+        bool asAdministrator,
         Guid incidentId,
         string outcome,
         string justification,
         CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Decides the appeal and closes the incident; an overturned violation lifts its sanctions.
+    ///     Decides the appeal and closes the incident; an overturned violation annuls its sanctions.
     /// </summary>
     Task<IncidentResult> DecideAppealAsync(
         Guid administratorId,

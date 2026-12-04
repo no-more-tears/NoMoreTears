@@ -1,4 +1,5 @@
 ﻿using NoMoreTears.Modules.Requests.Contracts.Responses;
+using NoMoreTears.Modules.Requests.Domain.Enums;
 using NoMoreTears.Shared.Common.Pagination;
 
 namespace NoMoreTears.Modules.Requests.Applications.Services.Abstractions;
@@ -25,11 +26,14 @@ public interface IArbitrationService
         CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Moves the request to dispute.
+    ///     Moves the request to dispute when it can be disputed and the subject of the incident is the client or
+    ///     the currently assigned master; otherwise returns <c>null</c>.
     /// </summary>
     Task<RequestResponse?> DisputeAsync(
         Guid requestId,
         Guid incidentId,
+        Guid subjectId,
+        InitiatorRole subjectRole,
         CancellationToken cancellationToken);
 
     /// <summary>

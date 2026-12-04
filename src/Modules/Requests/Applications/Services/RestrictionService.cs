@@ -25,12 +25,9 @@ public sealed class RestrictionService(
         DateTimeOffset? expiresAt,
         CancellationToken cancellationToken)
     {
-        if (!Enum.TryParse<RestrictionKind>(kind, ignoreCase: true, out var restrictionKind) || !Enum.IsDefined(restrictionKind))
-        {
-            throw new BadRequestException($"Restriction kind '{kind}' is unknown.");
-        }
+        var restrictionKind = ParseKind(kind);
 
-        // Redelivered message.
+        // Redelivered message, or the restriction was lifted before its imposition arrived.
         if (await restrictions.ExistsAsync(restriction => restriction.Id == restrictionId, cancellationToken))
         {
             return false;
@@ -53,6 +50,8 @@ public sealed class RestrictionService(
     /// <inheritdoc />
     public async Task<bool> LiftAsync(
         Guid restrictionId,
+        Guid clientId,
+        string kind,
         DateTimeOffset liftedAt,
         CancellationToken cancellationToken)
     {
@@ -60,7 +59,19 @@ public sealed class RestrictionService(
             .AsQueryable()
             .FirstOrDefaultAsync(found => found.Id == restrictionId, cancellationToken);
 
-        if (restriction is null || restriction.IsLifted)
+        // Trust events are consumed from separate queues, so the lifting can arrive first. The lifted restriction
+        // is recorded now; the imposition that arrives later finds it and is ignored.
+        if (restriction is null)
+        {
+            var lifted = ClientRestriction.Create(restrictionId, clientId, ParseKind(kind), liftedAt, null, timeProvider.GetUtcNow());
+            lifted.Lift(liftedAt);
+            await restrictions.CreateAsync(lifted, cancellationToken);
+
+            logger.LogInformation("Restriction {RestrictionId} of client {ClientId} lifted before it was imposed", restrictionId, clientId);
+            return true;
+        }
+
+        if (restriction.IsLifted)
         {
             return false;
         }
@@ -70,5 +81,15 @@ public sealed class RestrictionService(
 
         logger.LogInformation("Restriction {RestrictionId} of client {ClientId} lifted", restrictionId, restriction.ClientId);
         return true;
+    }
+
+    private static RestrictionKind ParseKind(string kind)
+    {
+        if (!Enum.TryParse<RestrictionKind>(kind, ignoreCase: true, out var restrictionKind) || !Enum.IsDefined(restrictionKind))
+        {
+            throw new BadRequestException($"Restriction kind '{kind}' is unknown.");
+        }
+
+        return restrictionKind;
     }
 }

@@ -44,7 +44,13 @@ public sealed class MastersSnapshotService(
     {
         var category = await FindCategoryAsync(categoryId, cancellationToken);
 
-        if (category is not null && category.Archive(archivedAt))
+        // Masters events are consumed from separate queues, so the archivation can arrive before the creation.
+        if (category is null)
+        {
+            await categories.CreateAsync(ServiceCategory.CreateUnnamed(categoryId, isActive: false, archivedAt), cancellationToken);
+            logger.LogInformation("Category {CategoryId} of the catalog snapshot archived before its creation arrived", categoryId);
+        }
+        else if (category.Archive(archivedAt))
         {
             await categories.UpdateAsync(category, cancellationToken);
             logger.LogInformation("Category {CategoryId} of the catalog snapshot archived", categoryId);
@@ -59,7 +65,12 @@ public sealed class MastersSnapshotService(
     {
         var category = await FindCategoryAsync(categoryId, cancellationToken);
 
-        if (category is not null && category.Activate(activatedAt))
+        if (category is null)
+        {
+            await categories.CreateAsync(ServiceCategory.CreateUnnamed(categoryId, isActive: true, activatedAt), cancellationToken);
+            logger.LogInformation("Category {CategoryId} of the catalog snapshot activated before its creation arrived", categoryId);
+        }
+        else if (category.Activate(activatedAt))
         {
             await categories.UpdateAsync(category, cancellationToken);
             logger.LogInformation("Category {CategoryId} of the catalog snapshot activated", categoryId);

@@ -38,5 +38,10 @@ public enum SessionRevocationReason
     /// <summary>
     ///     The account was deactivated.
     /// </summary>
-    AccountDeactivated
+    AccountDeactivated,
+
+    /// <summary>
+    ///     A role was removed from the user, so tokens carrying the old roles must not stay valid.
+    /// </summary>
+    RolesRevoked
 }

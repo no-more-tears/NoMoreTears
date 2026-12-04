@@ -18,11 +18,15 @@ public sealed class IncidentOpenedEventConsumer(
 
         var message = context.Message;
 
-        if (message.RequestId is not { } requestId || !TrustEventFilters.IsComplaint(message.Kind))
+        if (message.RequestId is not { } requestId
+            || !TrustEventFilters.IsComplaint(message.Kind)
+            || TrustEventFilters.PartyOf(message.SubjectRole) is not { } subjectRole)
         {
             return;
         }
 
-        await sender.Send(new DisputeRequestCommand(requestId, message.IncidentId), context.CancellationToken);
+        await sender.Send(
+            new DisputeRequestCommand(requestId, message.IncidentId, message.SubjectId, subjectRole),
+            context.CancellationToken);
     }
 }

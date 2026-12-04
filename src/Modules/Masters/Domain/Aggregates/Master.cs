@@ -52,11 +52,6 @@ public sealed class Master: AuditableEntity<Guid>
     public DateTimeOffset? ReverificationAllowedFrom { get; private set; }
 
     /// <summary>
-    ///     Block of verification until a human check.
-    /// </summary>
-    public VerificationHold? VerificationHold { get; private set; }
-
-    /// <summary>
     ///     Zone served by the master.
     /// </summary>
     public ServiceArea ServiceArea { get; private set; }
@@ -101,6 +96,18 @@ public sealed class Master: AuditableEntity<Guid>
     ///     Sanctions and temporary measures applied by Trust.
     /// </summary>
     public IReadOnlyCollection<Sanction> Sanctions => _sanctions.AsReadOnly();
+
+    private readonly List<VerificationHold> _verificationHolds = [];
+
+    /// <summary>
+    ///     Sources of the block of verification until a human check: a manual hold and holds of temporary measures.
+    /// </summary>
+    public IReadOnlyCollection<VerificationHold> VerificationHolds => _verificationHolds.AsReadOnly();
+
+    /// <summary>
+    ///     Whether verification is blocked until a human check by at least one source.
+    /// </summary>
+    public bool IsOnVerificationHold => _verificationHolds.Count > 0;
 
     /// <summary>
     ///     Used only by persistence to materialize the profile.
@@ -179,7 +186,7 @@ public sealed class Master: AuditableEntity<Guid>
             VerificationStatus.Revoked);
 
         FullName = fullName;
-        MarkAsUpdated(changedAt);
+        Touch(changedAt);
     }
 
     /// <summary>
@@ -192,7 +199,7 @@ public sealed class Master: AuditableEntity<Guid>
         ArgumentNullException.ThrowIfNull(avatar);
 
         Avatar = avatar;
-        MarkAsUpdated(changedAt);
+        Touch(changedAt);
     }
 
     /// <summary>
@@ -206,7 +213,7 @@ public sealed class Master: AuditableEntity<Guid>
         }
 
         Avatar = null;
-        MarkAsUpdated(removedAt);
+        Touch(removedAt);
     }
 
     /// <summary>
@@ -220,7 +227,7 @@ public sealed class Master: AuditableEntity<Guid>
         ArgumentNullException.ThrowIfNull(category);
 
         AttachCategory(category, addedAt);
-        MarkAsUpdated(addedAt);
+        Touch(addedAt);
     }
 
     /// <summary>
@@ -238,7 +245,7 @@ public sealed class Master: AuditableEntity<Guid>
         }
 
         _categories.Remove(category);
-        MarkAsUpdated(removedAt);
+        Touch(removedAt);
     }
 
     /// <summary>
@@ -258,7 +265,7 @@ public sealed class Master: AuditableEntity<Guid>
         ServiceArea = serviceArea;
         ServiceAreaStatus = ReviewStatus.Pending;
         ServiceAreaReview = null;
-        MarkAsUpdated(changedAt);
+        Touch(changedAt);
     }
 
     /// <summary>
@@ -271,7 +278,7 @@ public sealed class Master: AuditableEntity<Guid>
         ArgumentNullException.ThrowIfNull(workSchedule);
 
         WorkSchedule = workSchedule;
-        MarkAsUpdated(changedAt);
+        Touch(changedAt);
     }
 
     /// <summary>
@@ -280,7 +287,7 @@ public sealed class Master: AuditableEntity<Guid>
     public void BecomeAvailable(DateTimeOffset changedAt)
     {
         IsAvailable = true;
-        MarkAsUpdated(changedAt);
+        Touch(changedAt);
     }
 
     /// <summary>
@@ -289,7 +296,7 @@ public sealed class Master: AuditableEntity<Guid>
     public void BecomeUnavailable(DateTimeOffset changedAt)
     {
         IsAvailable = false;
-        MarkAsUpdated(changedAt);
+        Touch(changedAt);
     }
 
     /// <summary>
@@ -337,7 +344,7 @@ public sealed class Master: AuditableEntity<Guid>
             ?? throw new DocumentNotFoundException(documentId);
 
         _documents.Remove(document);
-        MarkAsUpdated(removedAt);
+        Touch(removedAt);
     }
 
     /// <summary>
@@ -379,7 +386,7 @@ public sealed class Master: AuditableEntity<Guid>
         Verification = VerificationStatus.Pending;
         VerificationReview = null;
         SubmittedAt = submittedAt;
-        MarkAsUpdated(submittedAt);
+        Touch(submittedAt);
     }
 
     /// <summary>
@@ -400,7 +407,7 @@ public sealed class Master: AuditableEntity<Guid>
         EnsureQualificationDocumentUploaded(categoryId);
 
         category.Verify(ReviewDecision.Of(reviewerId, verifiedAt, null));
-        MarkAsUpdated(verifiedAt);
+        Touch(verifiedAt);
     }
 
     /// <summary>
@@ -416,7 +423,7 @@ public sealed class Master: AuditableEntity<Guid>
         EnsureVerificationIn("reject a category of", VerificationStatus.Pending, VerificationStatus.Verified);
 
         FindCategory(categoryId).Reject(ReviewDecision.Of(reviewerId, rejectedAt, reason));
-        MarkAsUpdated(rejectedAt);
+        Touch(rejectedAt);
     }
 
     /// <summary>
@@ -435,7 +442,7 @@ public sealed class Master: AuditableEntity<Guid>
 
         ServiceAreaStatus = ReviewStatus.Verified;
         ServiceAreaReview = ReviewDecision.Of(reviewerId, verifiedAt, null);
-        MarkAsUpdated(verifiedAt);
+        Touch(verifiedAt);
     }
 
     /// <summary>
@@ -456,7 +463,7 @@ public sealed class Master: AuditableEntity<Guid>
 
         ServiceAreaStatus = ReviewStatus.Rejected;
         ServiceAreaReview = ReviewDecision.Of(reviewerId, rejectedAt, reason);
-        MarkAsUpdated(rejectedAt);
+        Touch(rejectedAt);
     }
 
     /// <summary>
@@ -489,7 +496,7 @@ public sealed class Master: AuditableEntity<Guid>
         VerificationReview = ReviewDecision.Of(reviewerId, verifiedAt, null);
         VerifiedAt = verifiedAt;
         ReverificationAllowedFrom = null;
-        MarkAsUpdated(verifiedAt);
+        Touch(verifiedAt);
     }
 
     /// <summary>
@@ -505,47 +512,102 @@ public sealed class Master: AuditableEntity<Guid>
 
         Verification = VerificationStatus.Rejected;
         VerificationReview = ReviewDecision.Of(reviewerId, rejectedAt, reason);
-        MarkAsUpdated(rejectedAt);
+        Touch(rejectedAt);
     }
 
     /// <summary>
-    ///     Blocks verification until a human check, for example after a suspected duplicate account.
+    ///     Blocks verification until a human check by PlatformSupport, for example after a suspected duplicate account.
     /// </summary>
     public void PlaceVerificationHold(
         Reason reason,
         DateTimeOffset placedAt)
     {
-        if (VerificationHold is not null)
+        ArgumentNullException.ThrowIfNull(reason);
+
+        if (_verificationHolds.Exists(hold => hold.IsManual))
         {
             throw new VerificationHoldException("Verification is already on hold.");
         }
 
-        VerificationHold = VerificationHold.Of(reason, placedAt);
-        MarkAsUpdated(placedAt);
+        _verificationHolds.Add(VerificationHold.Manual(reason, placedAt));
+        Touch(placedAt);
     }
 
     /// <summary>
-    ///     Releases the verification hold after a human check.
+    ///     Blocks verification for a temporary measure of Trust until the measure is lifted.
+    ///     Returns <c>false</c> when the measure already holds verification.
+    /// </summary>
+    /// <param name="measureId">Temporary measure that holds verification.</param>
+    /// <param name="reason">Reason of the hold.</param>
+    /// <param name="placedAt">Moment Trust applied the measure.</param>
+    /// <param name="changedAt">Moment the profile is changed.</param>
+    public bool HoldVerificationFor(
+        Guid measureId,
+        Reason reason,
+        DateTimeOffset placedAt,
+        DateTimeOffset changedAt)
+    {
+        if (HasVerificationHoldOf(measureId))
+        {
+            return false;
+        }
+
+        _verificationHolds.Add(VerificationHold.OfMeasure(measureId, reason, placedAt));
+        Touch(changedAt);
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Releases the manual hold after a human check. Holds of temporary measures stay until Trust lifts them.
     /// </summary>
     public void ReleaseVerificationHold(DateTimeOffset releasedAt)
     {
-        if (VerificationHold is null)
-        {
-            throw new VerificationHoldException("Verification is not on hold.");
-        }
+        var manual = _verificationHolds.Find(hold => hold.IsManual)
+            ?? throw new VerificationHoldException(_verificationHolds.Count == 0
+                ? "Verification is not on hold."
+                : "Verification is held by a temporary measure of Trust until the measure is lifted.");
 
-        VerificationHold = null;
-        MarkAsUpdated(releasedAt);
+        _verificationHolds.Remove(manual);
+        Touch(releasedAt);
     }
 
     /// <summary>
+    ///     Releases the hold of a lifted temporary measure. Returns <c>false</c> when the measure holds nothing.
+    /// </summary>
+    public bool ReleaseVerificationHoldOf(
+        Guid measureId,
+        DateTimeOffset changedAt)
+    {
+        var hold = _verificationHolds.Find(placed => placed.MeasureId == measureId);
+
+        if (hold is null)
+        {
+            return false;
+        }
+
+        _verificationHolds.Remove(hold);
+        Touch(changedAt);
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Returns whether the temporary measure holds verification.
+    /// </summary>
+    public bool HasVerificationHoldOf(Guid measureId) =>
+        _verificationHolds.Exists(hold => hold.MeasureId == measureId);
+
+    /// <summary>
     ///     Records a warning: no change of access (sanction ladder, step 1).
+    ///     The moments of Trust are kept on the sanction; <paramref name="changedAt"/> is the moment of the profile change.
     /// </summary>
     public void Warn(
         Guid sanctionId,
-        DateTimeOffset imposedAt)
+        DateTimeOffset imposedAt,
+        DateTimeOffset changedAt)
     {
-        ApplySanction(Sanction.Create(sanctionId, SanctionKind.Warning, imposedAt, null));
+        ApplySanction(Sanction.Create(sanctionId, SanctionKind.Warning, imposedAt, null), changedAt);
     }
 
     /// <summary>
@@ -554,9 +616,10 @@ public sealed class Master: AuditableEntity<Guid>
     public void Restrict(
         Guid sanctionId,
         DateTimeOffset imposedAt,
-        DateTimeOffset expiresAt)
+        DateTimeOffset expiresAt,
+        DateTimeOffset changedAt)
     {
-        ApplySanction(Sanction.Create(sanctionId, SanctionKind.Restriction, imposedAt, expiresAt));
+        ApplySanction(Sanction.Create(sanctionId, SanctionKind.Restriction, imposedAt, expiresAt), changedAt);
     }
 
     /// <summary>
@@ -566,22 +629,24 @@ public sealed class Master: AuditableEntity<Guid>
     public void Suspend(
         Guid sanctionId,
         DateTimeOffset imposedAt,
-        DateTimeOffset? expiresAt)
+        DateTimeOffset? expiresAt,
+        DateTimeOffset changedAt)
     {
-        ApplySanction(Sanction.Create(sanctionId, SanctionKind.Suspension, imposedAt, expiresAt));
+        ApplySanction(Sanction.Create(sanctionId, SanctionKind.Suspension, imposedAt, expiresAt), changedAt);
     }
 
     /// <summary>
-    ///     Revokes verification (step 4). 
+    ///     Revokes verification (step 4).
     ///     Repeated verification is possible after the waiting period with new documents.
     /// </summary>
     public void RevokeVerification(
         Guid sanctionId,
-        DateTimeOffset revokedAt)
+        DateTimeOffset revokedAt,
+        DateTimeOffset changedAt)
     {
         EnsureVerificationIn("revoke verification of", VerificationStatus.Verified);
 
-        ApplySanction(Sanction.Create(sanctionId, SanctionKind.Deverification, revokedAt, null));
+        ApplySanction(Sanction.Create(sanctionId, SanctionKind.Deverification, revokedAt, null), changedAt);
 
         Verification = VerificationStatus.Revoked;
         RevokedAt = revokedAt;
@@ -594,7 +659,8 @@ public sealed class Master: AuditableEntity<Guid>
     /// </summary>
     public void LiftSanction(
         Guid sanctionId,
-        DateTimeOffset liftedAt)
+        DateTimeOffset liftedAt,
+        DateTimeOffset changedAt)
     {
         var sanction = _sanctions.Find(applied => applied.Id == sanctionId)
             ?? throw new SanctionNotFoundException(sanctionId);
@@ -608,7 +674,7 @@ public sealed class Master: AuditableEntity<Guid>
             ReverificationAllowedFrom = null;
         }
 
-        MarkAsUpdated(liftedAt);
+        Touch(changedAt);
     }
 
     /// <summary>
@@ -684,13 +750,21 @@ public sealed class Master: AuditableEntity<Guid>
             throw new InvalidDocumentException($"Document '{document.StorageKey}' is already uploaded.");
         }
 
+        if (_documents.Count >= MasterRules.MaxDocumentsPerMaster)
+        {
+            throw new InvalidDocumentException(
+                $"A master profile can contain at most {MasterRules.MaxDocumentsPerMaster} documents.");
+        }
+
         _documents.Add(document);
-        MarkAsUpdated(document.UploadedAt);
+        Touch(document.UploadedAt);
 
         return document;
     }
 
-    private void ApplySanction(Sanction sanction)
+    private void ApplySanction(
+        Sanction sanction,
+        DateTimeOffset changedAt)
     {
         if (_sanctions.Exists(applied => applied.Id == sanction.Id))
         {
@@ -698,7 +772,16 @@ public sealed class Master: AuditableEntity<Guid>
         }
 
         _sanctions.Add(sanction);
-        MarkAsUpdated(sanction.ImposedAt);
+        Touch(changedAt);
+    }
+
+    /// <summary>
+    ///     Marks the profile as changed without moving the change time backwards,
+    ///     so that consumers ordering snapshots by it never drop a newer state.
+    /// </summary>
+    private void Touch(DateTimeOffset changedAt)
+    {
+        MarkAsUpdated(LastUpdatedAt is { } lastUpdatedAt && lastUpdatedAt > changedAt ? lastUpdatedAt : changedAt);
     }
 
     private bool HasActiveSanction(
@@ -746,7 +829,7 @@ public sealed class Master: AuditableEntity<Guid>
 
     private void EnsureNotOnHold()
     {
-        if (VerificationHold is not null)
+        if (IsOnVerificationHold)
         {
             throw new VerificationHoldException("Verification is on hold until a human check.");
         }
