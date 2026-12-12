@@ -255,8 +255,10 @@ public sealed class Master : AuditableEntity<Guid>
             .Where(assignment => assignment.CountsForReliability && assignment.FinishedAt > reliabilityStart)
             .ToList();
 
+        // A master without finished requests over the period has no record to judge, so a neutral rate applies
+        // instead of 0; otherwise every newcomer would lose the whole reliability factor.
         var completionRate = counted.Count == 0
-            ? 0
+            ? DispatchRules.NeutralCompletionRate
             : (double)counted.Count(assignment => assignment.Outcome is AssignmentOutcome.Completed) / counted.Count;
         var noShowRate = counted.Count == 0
             ? 0

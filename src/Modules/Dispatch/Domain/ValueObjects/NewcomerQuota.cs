@@ -8,9 +8,9 @@ namespace NoMoreTears.Modules.Dispatch.Domain.ValueObjects;
 public sealed record NewcomerQuota
 {
     /// <summary>
-    ///     Default quota: 15 % of slots for masters with fewer than 10 completed requests.
+    ///     Default quota: 30 % of slots for masters with fewer than 10 completed requests.
     /// </summary>
-    public static NewcomerQuota Default { get; } = new(0.15, 10);
+    public static NewcomerQuota Default { get; } = new(0.30, 10);
 
     /// <summary>
     ///     Share of the slots of every wave.

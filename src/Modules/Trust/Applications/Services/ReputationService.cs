@@ -25,8 +25,8 @@ public sealed class ReputationService(
     // Several instances of the background jobs take the lock, so a batch is processed once.
     private const long ReputationLockKey = 0x5452_5553_5452_4550;
 
-    // C while the platform has no verified reviews over the period: the middle of the rating scale.
-    private const double DefaultPlatformAverageRating = 3;
+    // C while the platform has no verified reviews over the period: a benevolent prior, so newcomers start at 0.8.
+    private const double DefaultPlatformAverageRating = 4;
 
     // Review weights and the 90-day indicators change with time, so reputations older than this are recalculated.
     private static readonly TimeSpan RecalculationAge = TimeSpan.FromDays(1);

@@ -62,7 +62,7 @@ public sealed class GlobalExceptionHandler(
     {
         string? title, detail;
 
-        if (environment.IsDevelopment())
+        if (environment.IsStaging())
         {
             // Stack traces are shown only to developers.
             title = $"Error '{exception.GetType().FullName}' occurred with the following context: {exception.Message}";

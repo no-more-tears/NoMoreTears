@@ -50,13 +50,13 @@ public sealed record RuleDefinition
             AutomaticRule.RepeatedNoShows => new(
                 rule,
                 PartyRole.Master,
-                TimeSpan.FromDays(7),
+                TimeSpan.FromDays(3),
                 [MeasureEffect.Of(EffectKind.FeedSuspension, null)]),
             AutomaticRule.MasterCancellationSeries => new(
                 rule,
                 PartyRole.Master,
-                TimeSpan.FromDays(7),
-                [MeasureEffect.Of(EffectKind.Cooldown, TimeSpan.FromHours(24)), MeasureEffect.Of(EffectKind.WaveOneExclusion, null)]),
+                TimeSpan.FromDays(3),
+                [MeasureEffect.Of(EffectKind.Cooldown, TimeSpan.FromHours(6)), MeasureEffect.Of(EffectKind.WaveOneExclusion, null)]),
             AutomaticRule.SuspectedAutomation => new(
                 rule,
                 PartyRole.Master,
