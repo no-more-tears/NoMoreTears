@@ -98,7 +98,7 @@ public sealed class ReviewService(
             .ToPageAsync(pageNumber, pageSize, review => review.ToPublicResponse(), cancellationToken);
     }
 
-    // Section 4.1: 3 or more 5-star requests of one client–master pair within 30 days lose weight.
+    // Section 4.1: 5 or more 5-star requests of one client–master pair within 30 days lose weight.
     private async Task LowerRepeatedPairAsync(
         Review review,
         DateTimeOffset now,

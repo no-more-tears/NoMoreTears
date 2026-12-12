@@ -9,12 +9,12 @@ namespace NoMoreTears.Modules.Dispatch.Domain.ValueObjects;
 public sealed record WaveSettings
 {
     /// <summary>
-    ///     Default plan: top 20 % but at least 5 for 10 minutes, top 50 % for 20 minutes, then everyone.
+    ///     Default plan: top 30 % but at least 5 for 5 minutes, top 60 % for 10 minutes, then everyone.
     /// </summary>
     public static IReadOnlyList<WaveSettings> DefaultPlan { get; } =
     [
-        new(1, 0.20, 5, TimeSpan.FromMinutes(10)),
-        new(2, 0.50, 0, TimeSpan.FromMinutes(20)),
+        new(1, 0.30, 5, TimeSpan.FromMinutes(5)),
+        new(2, 0.60, 0, TimeSpan.FromMinutes(10)),
         new(3, 1.00, 0, null)
     ];
 

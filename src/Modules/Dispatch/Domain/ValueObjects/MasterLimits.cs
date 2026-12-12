@@ -8,10 +8,10 @@ namespace NoMoreTears.Modules.Dispatch.Domain.ValueObjects;
 public sealed record MasterLimits
 {
     /// <summary>
-    ///     Default limits: 3 active requests, 30 minutes of cooldown, 10 attempts per minute,
-    ///     1 acceptance per 10 minutes for a throttled master.
+    ///     Default limits: 5 active requests, 10 minutes of cooldown, 20 attempts per minute,
+    ///     1 acceptance per 5 minutes for a throttled master.
     /// </summary>
-    public static MasterLimits Default { get; } = new(3, TimeSpan.FromMinutes(30), 10, TimeSpan.FromMinutes(10));
+    public static MasterLimits Default { get; } = new(5, TimeSpan.FromMinutes(10), 20, TimeSpan.FromMinutes(5));
 
     /// <summary>
     ///     Maximum number of active requests of a master.

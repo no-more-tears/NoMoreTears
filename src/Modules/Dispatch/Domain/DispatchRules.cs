@@ -22,6 +22,11 @@ public static class DispatchRules
     public const double DefaultRestrictionPenalty = 0.20;
 
     /// <summary>
+    ///     Completion rate of a master without finished requests over the reliability period (Rel(m) of a newcomer).
+    /// </summary>
+    public const double NeutralCompletionRate = 0.80;
+
+    /// <summary>
     ///     Tolerance used when comparing configured shares and weights.
     /// </summary>
     public const double Tolerance = 1e-9;

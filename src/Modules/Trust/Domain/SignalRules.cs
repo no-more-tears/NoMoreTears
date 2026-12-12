@@ -8,22 +8,22 @@ public static class SignalRules
     /// <summary>
     ///     Number of 5-star reviews within 24 hours from accounts younger than 7 days that makes a rating burst.
     /// </summary>
-    public const int RatingBurstThreshold = 5;
+    public const int RatingBurstThreshold = 10;
 
     /// <summary>
     ///     Number of completed 5-star requests of one client–master pair within 30 days that makes a repeated pair.
     /// </summary>
-    public const int RepeatedPairThreshold = 3;
+    public const int RepeatedPairThreshold = 5;
 
     /// <summary>
     ///     Number of confirmed no-shows within 30 days that triggers the repeated no-shows rule.
     /// </summary>
-    public const int RepeatedNoShowsThreshold = 2;
+    public const int RepeatedNoShowsThreshold = 3;
 
     /// <summary>
     ///     Number of cancellations by a master within 7 days that triggers the cancellation series rule.
     /// </summary>
-    public const int MasterCancellationSeriesThreshold = 3;
+    public const int MasterCancellationSeriesThreshold = 5;
 
     /// <summary>
     ///     Number of cancellations by a client after acceptance within 30 days that triggers the client abuse rule.

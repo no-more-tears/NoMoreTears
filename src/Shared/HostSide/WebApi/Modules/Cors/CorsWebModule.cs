@@ -72,7 +72,8 @@ public sealed class CorsWebModule : IWebModule
             }
 
             policy
-                .WithExposedHeaders(options.ExposedHeaders)
+                // The binder appends configured array items to the defaults, so explicit configuration repeats them.
+                .WithExposedHeaders([.. options.ExposedHeaders.Distinct(StringComparer.OrdinalIgnoreCase)])
                 .SetPreflightMaxAge(TimeSpan.FromSeconds(options.PreflightMaxAgeInSeconds));
         }));
     }

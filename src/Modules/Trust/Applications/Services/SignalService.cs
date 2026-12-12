@@ -116,7 +116,7 @@ public sealed class SignalService(
                     requestId,
                     IncidentKind.RepeatedNoShows,
                     string.Create(CultureInfo.InvariantCulture, $"{noShows} confirmed no-shows of the master within 30 days."),
-                    "Access to the feed is suspended after repeated no-shows until an arbiter reviews the case, for at most 7 days. You can contest the measure.",
+                    "Access to the feed is suspended after repeated no-shows until an arbiter reviews the case, for at most 3 days. You can contest the measure.",
                     now,
                     cancellationToken)
                 : SignalResult.None;
@@ -136,7 +136,7 @@ public sealed class SignalService(
                 requestId,
                 IncidentKind.MasterCancellationSeries,
                 string.Create(CultureInfo.InvariantCulture, $"{refusals} refusals of accepted requests by the master within 7 days."),
-                "After a series of refusals of accepted requests you have a 24-hour cooldown and are excluded from the first wave for 7 days. You can contest the measure.",
+                "After a series of refusals of accepted requests you have a 6-hour cooldown and are excluded from the first wave for 3 days. You can contest the measure.",
                 now,
                 cancellationToken)
             : SignalResult.None;
@@ -197,7 +197,7 @@ public sealed class SignalService(
             requestId,
             null,
             null,
-            "Your acceptances are unusually fast and look automated: an additional MFA verification and at most 1 acceptance per 10 minutes apply until a human review. You can contest the measure.",
+            "Your acceptances are unusually fast and look automated: an additional MFA verification and at most 1 acceptance per 5 minutes apply until a human review. You can contest the measure.",
             timeProvider.GetUtcNow(),
             cancellationToken);
     }
